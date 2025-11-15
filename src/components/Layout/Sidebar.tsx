@@ -1,6 +1,9 @@
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Users, AlertTriangle, GraduationCap, Shield, FileText } from "lucide-react";
+import { LayoutDashboard, Users, AlertTriangle, GraduationCap, Shield, FileText, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -12,6 +15,9 @@ const navigation = [
 ];
 
 export const Sidebar = () => {
+  const { signOut } = useAuth();
+  const { toast } = useToast();
+
   return (
     <aside className="w-64 bg-sidebar border-r border-sidebar-border">
       <div className="flex flex-col h-full">
@@ -43,7 +49,21 @@ export const Sidebar = () => {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-sidebar-border">
+        <div className="p-4 border-t border-sidebar-border space-y-3">
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            onClick={async () => {
+              await signOut();
+              toast({
+                title: "Sesión cerrada",
+                description: "Has cerrado sesión correctamente.",
+              });
+            }}
+          >
+            <LogOut className="h-5 w-5" />
+            <span>Cerrar Sesión</span>
+          </Button>
           <div className="text-xs text-sidebar-foreground/60">
             v1.0.0 - SST Manager
           </div>
