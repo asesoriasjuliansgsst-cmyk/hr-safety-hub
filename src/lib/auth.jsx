@@ -14,6 +14,7 @@ import { permisosPorDefecto } from "./modules";
 import {
   modoNube, auth, escucharSesion, ingresar, salir, hayAdministrador, perfilDoc, onSnapshot,
   iniciarSincronizacion, crearUsuarioNube, cambiarMiClave, cargarMarcaPublica,
+  restablecerClaveNube, renombrarUsuarioNube, eliminarUsuarioNube,
 } from "./nube";
 
 // ---------- SHA-256 (funciona incluso sin conexión segura) ----------
@@ -81,11 +82,42 @@ export async function crearUsuario({ nombre, usuario, clave, rol, empresaId = nu
 
 export async function cambiarClave(usuarioId, clave) {
   if (modoNube) {
-    if (usuarioId !== auth.currentUser?.uid) throw new Error("En la nube, cada persona cambia su propia contraseña desde Ajustes. Si la olvidó, desactive ese usuario y cree uno nuevo.");
+    if (usuarioId !== auth.currentUser?.uid) throw new Error("Use «Usuarios y contraseñas» para asignar la contraseña de otra persona.");
     return cambiarMiClave(clave);
   }
   const sal = uid();
   await db.usuarios.update(usuarioId, { sal, hash: await hashClave(clave, sal) });
+}
+
+// ---------- Gestión de usuarios (solo administrador) ----------
+// Asigna una contraseña nueva a cualquier usuario
+export async function restablecerClave(usuario, clave) {
+  if (String(clave).length < 6) throw new Error("La contraseña debe tener al menos 6 caracteres.");
+  if (modoNube) return restablecerClaveNube(usuario, clave);
+  await cambiarClave(usuario.id, clave);
+  return usuario;
+}
+
+export async function cambiarNombreUsuario(usuario, nuevo) {
+  const n = String(nuevo || "").trim().toLowerCase();
+  if (!n) throw new Error("Escriba el nombre de usuario.");
+  if (n === usuario.usuario) return;
+  if (modoNube) return renombrarUsuarioNube(usuario, n);
+  if (await db.usuarios.where("usuario").equals(n).first()) throw new Error("Ese nombre de usuario ya existe.");
+  await db.usuarios.update(usuario.id, { usuario: n });
+}
+
+export async function eliminarUsuario(usuario) {
+  if (modoNube) return eliminarUsuarioNube(usuario);
+  await db.usuarios.delete(usuario.id);
+}
+
+// Contraseña aleatoria fácil de dictar (sin letras confusas como l, 1, O, 0)
+export function generarClave() {
+  const letras = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+  const numeros = "23456789";
+  const al = (t, n) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (v) => t[v % t.length]).join("");
+  return al(letras, 1).toUpperCase() + al(letras, 4) + al(numeros, 3);
 }
 
 export async function crearEmpresa(datos) {
@@ -163,6 +195,7 @@ function useSesionNube() {
   const [fbUser, setFbUser] = useState(undefined);
   const [perfil, setPerfil] = useState(undefined);
   const [hayAdmin, setHayAdmin] = useState(null);
+  const [datosListos, setDatosListos] = useState(false);
   const sincronizado = useRef("");
 
   useEffect(() => (modoNube ? escucharSesion(setFbUser) : undefined), []);
@@ -171,7 +204,8 @@ function useSesionNube() {
     if (!modoNube || fbUser === undefined) return;
     if (!fbUser) { setPerfil(null); sincronizado.current = ""; hayAdministrador().then(setHayAdmin); cargarMarcaPublica(); return; }
     setPerfil(undefined);
-    return onSnapshot(perfilDoc(fbUser.uid), (d) => {
+    // includeMetadataChanges: avisa también cuando el servidor confirma que el perfil ya no existe
+    return onSnapshot(perfilDoc(fbUser.uid), { includeMetadataChanges: true }, (d) => {
       if (d.exists()) setPerfil({ ...d.data(), id: d.id });
       else if (!d.metadata.fromCache) setPerfil(null);
     }, () => setPerfil(null));
@@ -183,7 +217,9 @@ function useSesionNube() {
     const clave = perfil.id + "|" + perfil.rol + "|" + perfil.empresaId;
     if (sincronizado.current === clave) return;
     sincronizado.current = clave;
-    iniciarSincronizacion(perfil);
+    setDatosListos(false);
+    // Mientras baja la información se muestra el círculo de carga con el logo
+    Promise.resolve(iniciarSincronizacion(perfil)).finally(() => setDatosListos(true));
   }, [perfil]);
 
   const login = useCallback((u, c, recordar) => ingresar(u, c, recordar), []);
@@ -193,7 +229,7 @@ function useSesionNube() {
     usuario: fbUser ? activo : null,
     login, logout,
     totalUsuarios: fbUser ? 1 : hayAdmin === false ? 0 : 1,
-    cargando: fbUser === undefined || (fbUser && perfil === undefined) || (!fbUser && hayAdmin === null),
+    cargando: fbUser === undefined || (fbUser && perfil === undefined) || (!fbUser && hayAdmin === null) || (!!fbUser && !!activo && !datosListos),
     sinAcceso: !!fbUser && perfil !== undefined && !activo,
   };
 }

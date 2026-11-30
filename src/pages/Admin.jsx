@@ -14,6 +14,7 @@ import { MODULOS, TIPOS_INFORME } from "@/lib/modules";
 import { leerImagen, fmtFecha, fmtDinero, diasHasta, sumarMeses, hoyISO, uid, descargar } from "@/lib/util";
 import { Chevron, Hoja, Switch, Tile, Vacio, Buscador, useAviso, useDialogo } from "@/components/app/ui";
 import { LogoEmpresa } from "@/components/app/Shell";
+import { ListaUsuarios } from "./Usuarios";
 
 function EstadoEmpresa({ e }) {
   if (e.estado === "suspendida") return <span className="pill rojo"><Lock size={11} />Suspendida</span>;
@@ -92,9 +93,7 @@ export function EmpresaDetalle() {
   const e = useLiveQuery(() => db.empresas.get(id), [id], null);
   const usuarios = useLiveQuery(() => db.usuarios.where("empresaId").equals(id).toArray(), [id], []);
   const pagos = useLiveQuery(() => db.pagos.where("empresaId").equals(id).reverse().sortBy("fecha"), [id], []);
-  const [nuevoUsuario, setNuevoUsuario] = useState(false);
   const [hojaPago, setHojaPago] = useState(false);
-  const [claveDe, setClaveDe] = useState(null);
 
   if (!esSuper) return <Navigate to="/" replace />;
   if (!e) return <Vacio texto="Empresa no encontrada" />;
@@ -210,24 +209,8 @@ export function EmpresaDetalle() {
       </div>
 
       {/* ---------- Usuarios ---------- */}
-      <div className="cabecera" style={{ marginTop: 28 }}>
-        <div className="h2" style={{ margin: 0 }}>Usuarios de la empresa</div>
-        <button className="btn gris" onClick={() => setNuevoUsuario(true)}><Plus size={16} />Nuevo usuario</button>
-      </div>
-      <div className="lista sin-icono">
-        {usuarios.length === 0 && <div className="fila muted">Esta empresa aún no tiene usuarios para ingresar.</div>}
-        {modoNube && usuarios.length > 0 && <div className="fila muted" style={{ fontSize: 13, whiteSpace: "normal" }}>Si un usuario olvida su contraseña: si se creó con un correo real, toque la llave para enviarle un correo de recuperación; si no, desactívelo y créele uno nuevo.</div>}
-        {usuarios.map((u) => (
-          <div key={u.id} className="fila" style={{ flexWrap: "wrap" }}>
-            <div className="cuerpo"><div className="t1">{u.nombre}</div><div className="t2">Usuario: <b>{u.usuario}</b> · {u.rol === "editor" ? "Puede registrar y editar" : "Solo consulta"}</div></div>
-            <select className="select" style={{ maxWidth: 150 }} value={u.rol} onChange={(ev) => db.usuarios.update(u.id, { rol: ev.target.value })}><option value="editor">Editor</option><option value="lector">Solo lectura</option></select>
-            <Switch checked={u.activo !== false} onChange={(v) => db.usuarios.update(u.id, { activo: v })} />
-            {!modoNube && <button className="btn texto peq" onClick={() => setClaveDe(u)} title="Cambiar contraseña"><KeyRound size={16} /></button>}
-            {modoNube && u.usuario.includes("@") && <button className="btn texto peq" title="Enviar correo para restablecer la contraseña" onClick={async () => { try { await enviarCorreoClave(u.usuario); avisar("Correo enviado a " + u.usuario); } catch (err) { dialogo.informar({ titulo: "No se pudo enviar", mensaje: err.message }); } }}><KeyRound size={16} /></button>}
-            <button className="btn texto rojo peq" onClick={async () => (await dialogo.confirmar({ titulo: `¿Eliminar el usuario ${u.usuario}?`, mensaje: "Esa persona ya no podrá ingresar.", boton: "Eliminar", peligro: true })) && db.usuarios.delete(u.id)}><Trash2 size={16} /></button>
-          </div>
-        ))}
-      </div>
+      <div className="h2">Usuarios de la empresa</div>
+      <ListaUsuarios empresaId={id} mostrarEmpresa={false} />
 
       <div className="h2">Datos</div>
       <div className="fila-flex">
@@ -235,33 +218,8 @@ export function EmpresaDetalle() {
         <button className="btn texto rojo" onClick={eliminar}><Trash2 size={16} />Eliminar empresa</button>
       </div>
 
-      {nuevoUsuario && <NuevoUsuario empresaId={id} onCerrar={() => setNuevoUsuario(false)} />}
       {hojaPago && <RegistrarPago empresa={e} onCerrar={() => setHojaPago(false)} />}
-      {claveDe && <CambiarClave usuario={claveDe} onCerrar={() => setClaveDe(null)} />}
     </>
-  );
-}
-
-function NuevoUsuario({ empresaId, onCerrar }) {
-  const avisar = useAviso();
-  const [f, setF] = useState({ nombre: "", usuario: "", clave: "", rol: "editor" });
-  const [error, setError] = useState("");
-  async function guardar(ev) {
-    ev.preventDefault();
-    if (f.clave.length < 6) return setError("La contraseña debe tener al menos 6 caracteres.");
-    try { await crearUsuario({ ...f, empresaId }); avisar("Usuario creado"); onCerrar(); } catch (err) { setError(err.message); }
-  }
-  return (
-    <Hoja titulo="Nuevo usuario" onCerrar={onCerrar}>
-      <form onSubmit={guardar} style={{ display: "grid", gap: 14 }}>
-        <div className="campo"><label>Nombre de la persona</label><input className="input" required value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></div>
-        <div className="campo"><label>Usuario (para ingresar){modoNube ? " o correo electrónico" : ""}</label><input className="input" required autoCapitalize="none" value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value })} /></div>
-        <div className="campo"><label>Contraseña</label><input className="input" required value={f.clave} onChange={(e) => setF({ ...f, clave: e.target.value })} /></div>
-        <div className="campo"><label>Permiso</label><select className="select" value={f.rol} onChange={(e) => setF({ ...f, rol: e.target.value })}><option value="editor">Editor (registra y edita)</option><option value="lector">Solo lectura</option></select></div>
-        {error && <div className="error">{error}</div>}
-        <button className="btn bloque">Crear usuario</button>
-      </form>
-    </Hoja>
   );
 }
 

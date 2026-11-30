@@ -18,7 +18,7 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  connectFirestoreEmulator, collection, doc, getDoc, getDocFromServer, setDoc, onSnapshot, query, where, writeBatch,
+  connectFirestoreEmulator, collection, doc, getDoc, getDocFromServer, setDoc, deleteDoc, onSnapshot, query, where, writeBatch,
 } from "firebase/firestore";
 import { FIREBASE_CONFIG } from "./firebase-config";
 import { db } from "./db";
@@ -78,7 +78,7 @@ export async function ingresar(usuario, clave, recordar = true) {
   try {
     // "Recordar mi sesión": si no se marca, la sesión se cierra al cerrar el navegador
     await setPersistence(auth, recordar ? indexedDBLocalPersistence : browserSessionPersistence).catch(() => {});
-    await signInWithEmailAndPassword(auth, correoDe(usuario), clave);
+    await signInWithEmailAndPassword(auth, await correoParaIngresar(usuario), clave);
   } catch (e) { throw traducirError(e); }
 }
 
@@ -105,34 +105,114 @@ export async function hayAdministrador() {
   }
 }
 
+// ---------------- Gestión de accesos ----------------
+// "accesos/{usuario}" indica con qué cuenta interna entra cada usuario.
+// Así el administrador puede asignar una contraseña nueva: se crea una
+// cuenta interna nueva y el usuario sigue entrando con el mismo nombre.
+const claveAcceso = (usuario) => String(usuario || "").trim().toLowerCase().replace(/\//g, "_");
+const baseCorreo = (usuario) => String(usuario || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 40) || "usuario";
+const accesoDoc = (usuario) => doc(fs, "accesos", claveAcceso(usuario));
+
+async function correoParaIngresar(usuario) {
+  try {
+    const d = await getDoc(accesoDoc(usuario));
+    if (d.exists() && d.data().email) return d.data().email;
+  } catch { /* sin conexión o sin reglas: se usa el correo directo */ }
+  return correoDe(usuario);
+}
+
+async function guardarAcceso(usuario, email, uid, obligatorio = false) {
+  try {
+    await setDoc(accesoDoc(usuario), { usuario: claveAcceso(usuario), email, uid, actualizado: new Date().toISOString() });
+  } catch (e) {
+    if (obligatorio) throw new Error("No se pudo guardar el acceso. Actualice las reglas de seguridad en Firebase (archivo firestore.rules) e intente de nuevo.");
+  }
+}
+
+// Crea una cuenta interna sin cerrar la sesión del administrador
+async function crearCuentaInterna(email, clave) {
+  const secundaria = initializeApp(CONFIG, "alta-" + Date.now() + Math.random().toString(36).slice(2, 6));
+  try {
+    const auth2 = initializeAuth(secundaria, { persistence: inMemoryPersistence });
+    if (EMULADOR) connectAuthEmulator(auth2, "http://127.0.0.1:9099", { disableWarnings: true });
+    const cred = await createUserWithEmailAndPassword(auth2, email, clave);
+    await signOut(auth2);
+    return cred.user.uid;
+  } finally {
+    deleteApp(secundaria).catch(() => {});
+  }
+}
+
+const correoNuevo = (usuario) => `${baseCorreo(usuario)}.${Date.now().toString(36)}@${DOMINIO_USUARIOS}`;
+
+export async function usuarioExiste(usuario) {
+  if ((await db.usuarios.where("usuario").equals(claveAcceso(usuario)).count()) > 0) return true;
+  try { return (await getDoc(accesoDoc(usuario))).exists(); } catch { return false; }
+}
+
 // Primera configuración: crea la cuenta del administrador principal
 export async function crearAdministrador({ nombre, usuario, clave }) {
   try {
-    const cred = await createUserWithEmailAndPassword(auth, correoDe(usuario), clave);
+    const email = correoDe(usuario);
+    const cred = await createUserWithEmailAndPassword(auth, email, clave);
     const uid = cred.user.uid;
     try { localStorage.setItem("ultimoUid", uid); } catch { /* sin almacenamiento */ }
     await setDoc(doc(fs, "config", "sistema"), { adminUid: uid, creado: new Date().toISOString() });
-    await setDoc(doc(fs, "usuarios", uid), { id: uid, nombre, usuario: usuario.trim().toLowerCase(), rol: "superadmin", empresaId: null, activo: true, creado: new Date().toISOString() });
+    await setDoc(doc(fs, "usuarios", uid), { id: uid, nombre, usuario: claveAcceso(usuario), email, rol: "superadmin", empresaId: null, activo: true, creado: new Date().toISOString() });
+    await guardarAcceso(usuario, email, uid);
     return uid;
   } catch (e) { throw traducirError(e); }
 }
 
-// El administrador crea usuarios sin cerrar su propia sesión (usa una conexión secundaria)
 export async function crearUsuarioNube({ nombre, usuario, clave, rol, empresaId }) {
-  const secundaria = initializeApp(CONFIG, "alta-" + Date.now());
+  if (await usuarioExiste(usuario)) throw new Error("Ese nombre de usuario ya existe.");
   try {
-    const auth2 = initializeAuth(secundaria, { persistence: inMemoryPersistence });
-    if (EMULADOR) connectAuthEmulator(auth2, "http://127.0.0.1:9099", { disableWarnings: true });
-    const cred = await createUserWithEmailAndPassword(auth2, correoDe(usuario), clave);
-    const reg = { id: cred.user.uid, nombre: nombre.trim(), usuario: usuario.trim().toLowerCase(), rol, empresaId, activo: true, creado: new Date().toISOString() };
-    await signOut(auth2);
+    let email = correoDe(usuario);
+    let uid;
+    try {
+      uid = await crearCuentaInterna(email, clave);
+    } catch (e) {
+      // Si quedó una cuenta interna antigua con ese nombre, se usa una nueva
+      if (e?.code !== "auth/email-already-in-use" || usuario.includes("@")) throw e;
+      email = correoNuevo(usuario);
+      uid = await crearCuentaInterna(email, clave);
+    }
+    const reg = { id: uid, nombre: nombre.trim(), usuario: claveAcceso(usuario), email, rol, empresaId: rol === "superadmin" ? null : empresaId, activo: true, creado: new Date().toISOString() };
     await db.usuarios.put(reg); // se sube a la nube por la sincronización
+    await guardarAcceso(usuario, email, uid, email !== correoDe(usuario));
     return reg;
-  } catch (e) {
-    throw traducirError(e);
-  } finally {
-    deleteApp(secundaria).catch(() => {});
-  }
+  } catch (e) { throw traducirError(e); }
+}
+
+// El administrador asigna una contraseña nueva a otro usuario
+export async function restablecerClaveNube(u, clave) {
+  if (u.id === auth.currentUser?.uid) return cambiarMiClave(clave);
+  try {
+    const email = correoNuevo(u.usuario);
+    const uid = await crearCuentaInterna(email, clave);
+    await guardarAcceso(u.usuario, email, uid, true);
+    const nuevo = { ...u, id: uid, email, claveAsignada: new Date().toISOString() };
+    await db.transaction("rw", db.usuarios, async () => {
+      await db.usuarios.delete(u.id);
+      await db.usuarios.put(nuevo);
+    });
+    return nuevo;
+  } catch (e) { throw traducirError(e); }
+}
+
+export async function renombrarUsuarioNube(u, nuevoUsuario) {
+  const n = claveAcceso(nuevoUsuario);
+  if (n === u.usuario) return;
+  if (await usuarioExiste(n)) throw new Error("Ese nombre de usuario ya existe.");
+  const email = u.email || correoDe(u.usuario);
+  await guardarAcceso(n, email, u.id, true);
+  try { await deleteDoc(accesoDoc(u.usuario)); } catch { /* no existía */ }
+  await db.usuarios.update(u.id, { usuario: n, email });
+}
+
+export async function eliminarUsuarioNube(u) {
+  await db.usuarios.delete(u.id);
+  try { await deleteDoc(accesoDoc(u.usuario)); } catch { /* no existía */ }
 }
 
 export async function cambiarMiClave(clave) {
@@ -140,7 +220,7 @@ export async function cambiarMiClave(clave) {
 }
 
 export async function enviarCorreoClave(usuario) {
-  try { await sendPasswordResetEmail(auth, correoDe(usuario)); } catch (e) { throw traducirError(e); }
+  try { await sendPasswordResetEmail(auth, await correoParaIngresar(usuario)); } catch (e) { throw traducirError(e); }
 }
 
 export const perfilDoc = (uid) => doc(fs, "usuarios", uid);
@@ -239,16 +319,30 @@ export async function limpiarLocal() {
 
 const desdeDoc = (tabla, d) => (tabla === "config" ? { ...d.data(), clave: d.id } : { ...d.data(), id: d.id });
 
-function escucharColeccion(tabla, q, alError) {
-  return onSnapshot(q, (snap) => {
+function escucharColeccion(tabla, q, alError, alPrimera) {
+  let primera = true;
+  const avisar = () => { if (primera) { primera = false; alPrimera?.(); } };
+  return onSnapshot(q, async (snap) => {
     const puts = [], borrados = [];
     for (const c of snap.docChanges()) c.type === "removed" ? borrados.push(c.doc.id) : puts.push(desdeDoc(tabla, c.doc));
-    aplicarRemoto(tabla, puts, borrados);
-  }, (e) => alError?.(e));
+    await aplicarRemoto(tabla, puts, borrados);
+    avisar();
+  }, (e) => { avisar(); alError?.(e); });
+}
+
+// Espera la primera bajada de datos (máximo unos segundos, por si no hay conexión)
+function esperarTodos(n, maxMs = 12000) {
+  let resolver;
+  const p = new Promise((r) => { resolver = r; });
+  let faltan = n;
+  const listo = () => { if (--faltan <= 0) resolver(); };
+  setTimeout(resolver, maxMs);
+  if (n <= 0) resolver();
+  return { p, listo };
 }
 
 function escucharDocumento(tabla, ref) {
-  return onSnapshot(ref, (d) => {
+  return onSnapshot(ref, { includeMetadataChanges: true }, (d) => {
     if (d.exists()) aplicarRemoto(tabla, [desdeDoc(tabla, d)], []);
     else if (!d.metadata.fromCache) aplicarRemoto(tabla, [], [d.id]);
   }, () => {});
@@ -280,12 +374,16 @@ export async function iniciarSincronizacion(perfil) {
   await aplicarRemoto("usuarios", [perfil], []);
 
   if (perfil.rol === "superadmin") {
-    for (const t of TABLAS_NUBE) cancelar.push(escucharColeccion(t, collection(fs, t)));
-    return;
+    const espera = esperarTodos(TABLAS_NUBE.length);
+    for (const t of TABLAS_NUBE) cancelar.push(escucharColeccion(t, collection(fs, t), null, espera.listo));
+    return espera.p;
   }
 
   const E = perfil.empresaId;
   if (!E) return;
+  const espera = esperarTodos(1);
+  let avisado = false;
+  const primeraLista = () => { if (!avisado) { avisado = true; espera.listo(); } };
   cancelar.push(escucharDocumento("config", doc(fs, "config", "marca")));
   let claveActual = "";
   // Cuando cambian los permisos o el estado de la empresa, se vuelven a pedir los datos
@@ -306,12 +404,15 @@ export async function iniciarSincronizacion(perfil) {
       await db.trabajadores.clear();
       await db.registros.clear();
     });
-    if (!habil) return;
-    cancelarDatos.push(escucharColeccion("trabajadores", query(collection(fs, "trabajadores"), where("empresaId", "==", E))));
+    if (!habil) return primeraLista();
+    const datos = esperarTodos(1 + modulos.length);
+    datos.p.then(primeraLista);
+    cancelarDatos.push(escucharColeccion("trabajadores", query(collection(fs, "trabajadores"), where("empresaId", "==", E)), null, datos.listo));
     for (const m of modulos) {
-      cancelarDatos.push(escucharColeccion("registros", query(collection(fs, "registros"), where("empresaId", "==", E), where("modulo", "==", m))));
+      cancelarDatos.push(escucharColeccion("registros", query(collection(fs, "registros"), where("empresaId", "==", E), where("modulo", "==", m)), null, datos.listo));
     }
-  }, () => {}));
+  }, primeraLista));
+  return espera.p;
 }
 
 // Sube todo lo que hay en este dispositivo (por ejemplo, después de importar una copia)

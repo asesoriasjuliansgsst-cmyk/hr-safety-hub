@@ -108,7 +108,9 @@ La app tiene dos modos:
 
 **Costos:** el plan gratuito de Firebase (Spark) alcanza para empezar: 1 GB de datos, 50.000 lecturas y 20.000 escrituras por día. Si crece mucho, Google le pedirá pasar al plan de pago por uso (Blaze).
 
-**Contraseñas en la nube:** cada persona cambia la suya en **Ajustes**. Si un usuario la olvida y se creó con un **correo real**, el administrador puede enviarle un correo de recuperación (ícono de llave). Si no, se desactiva y se crea uno nuevo.
+**Usuarios y contraseñas:** el administrador los gestiona en **Administración → Usuarios y contraseñas**: crear usuarios (Administrador, Editor o Solo lectura), cambiar nombre, empresa y permiso, activar o desactivar, **asignar una contraseña nueva** y eliminar. Al asignar una contraseña, la app muestra los datos de ingreso para entregarlos a la persona. Cada persona también puede cambiar la suya en **Ajustes**.
+
+> Cada vez que cambie el archivo `firestore.rules`, vuelva a copiarlo en Firebase → Firestore Database → Reglas → **Publicar**.
 
 En modo local, haga **copias de seguridad cada semana** (Ajustes) y guárdelas en Drive o su correo.
 

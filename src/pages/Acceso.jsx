@@ -6,7 +6,7 @@ import { setConfig, importarTodo } from "@/lib/db";
 import { cargarDemo } from "@/lib/demo";
 import { modoNube, crearAdministrador, enviarCorreoClave } from "@/lib/nube";
 import { useMarca, LEMA_SISTEMA, NOMBRE_SISTEMA } from "@/lib/marca";
-import { useDialogo } from "@/components/app/ui";
+import { useDialogo, CargandoMarca } from "@/components/app/ui";
 
 // Líneas tipo circuito del panel izquierdo
 function Circuito() {
@@ -126,6 +126,7 @@ export function Login() {
         {error && <div className="error">{error}</div>}
         <BotonEntrar cargando={enviando} texto="Iniciar sesión" cargandoTexto="Entrando…" />
       </form>
+      {enviando && <CargandoMarca texto="Entrando…" superpuesto />}
     </Marco>
   );
 }
@@ -204,6 +205,7 @@ export function ConfiguracionInicial() {
         {error && <div className="error">{error}</div>}
         <BotonEntrar cargando={enviando} texto="Comenzar" cargandoTexto="Creando…" />
       </form>
+      {enviando && <CargandoMarca texto="Preparando su sistema…" superpuesto />}
     </Marco>
   );
 }
@@ -231,8 +233,8 @@ export function SinAcceso() {
     <Marco>
       <div className="login-estado" style={{ background: "var(--naranja)" }}><UserX size={30} /></div>
       <h1 className="login-titulo">Usuario sin acceso</h1>
-      <p className="login-sub">Su usuario fue desactivado o aún no tiene una empresa asignada. Comuníquese con su administrador.</p>
-      <button className="login-boton gris" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
+      <p className="login-sub">Su usuario fue desactivado, eliminado o le asignaron una contraseña nueva. Cierre sesión e ingrese con los datos que le entregó su administrador.</p>
+      <button className="login-boton" onClick={logout}><LogOut size={18} />Volver a ingresar</button>
     </Marco>
   );
 }

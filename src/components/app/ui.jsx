@@ -310,3 +310,15 @@ export function DialogoProvider({ children }) {
   );
 }
 export const useDialogo = () => useContext(DialogoCtx);
+
+
+// Círculo de carga con el logo de la marca
+export function CargandoMarca({ texto = "Cargando…", superpuesto = false }) {
+  const marca = useMarca();
+  return (
+    <div className={"cargando" + (superpuesto ? " superpuesto" : "")} role="status" aria-live="polite">
+      <div className="cargando-anillo"><img src={marca.logo} alt="" /></div>
+      <b>{texto}</b>
+    </div>
+  );
+}
