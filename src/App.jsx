@@ -1,0 +1,60 @@
+import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { ToastProvider, DialogoProvider } from "@/components/app/ui";
+import Shell from "@/components/app/Shell";
+import { ConfiguracionInicial, Login, Suspendida } from "@/pages/Acceso";
+import Inicio from "@/pages/Inicio";
+import Trabajadores, { TrabajadorDetalle } from "@/pages/Trabajadores";
+import { ListaModulos, Modulo, Submodulo } from "@/pages/Modulos";
+import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGeneral } from "@/pages/Informes";
+import Empresas, { EmpresaDetalle } from "@/pages/Admin";
+import Ajustes from "@/pages/Ajustes";
+
+// Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
+const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
+
+function Rutas() {
+  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId } = useAuth();
+
+  if (cargando) return <div className="acceso"><div className="muted">Cargando…</div></div>;
+  if (totalUsuarios === 0) return <ConfiguracionInicial />;
+  if (!usuario) return <Login />;
+  if (!esSuper && empresa?.estado === "suspendida") return <Suspendida />;
+
+  return (
+    <Shell>
+      <Routes key={empresaId || "sin"}>
+        <Route path="/" element={<Inicio />} />
+        <Route path="/trabajadores" element={<Trabajadores />} />
+        <Route path="/trabajadores/:id" element={<ConClave C={TrabajadorDetalle} p="id" />} />
+        <Route path="/modulos" element={<ListaModulos />} />
+        <Route path="/m/:mod" element={<Modulo />} />
+        <Route path="/m/:mod/:sub" element={<ConClave C={Submodulo} p="sub" />} />
+        <Route path="/informes" element={<Informes />} />
+        <Route path="/informes/modulo" element={<InformeModulo />} />
+        <Route path="/informes/trabajador" element={<InformeTrabajador />} />
+        <Route path="/informes/trabajador/:id" element={<ConClave C={InformeTrabajador} p="id" />} />
+        <Route path="/informes/areas" element={<InformeAreas />} />
+        <Route path="/informes/general" element={<InformeGeneral />} />
+        <Route path="/admin/empresas" element={<Empresas />} />
+        <Route path="/admin/empresas/:id" element={<ConClave C={EmpresaDetalle} p="id" />} />
+        <Route path="/ajustes" element={<Ajustes />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Shell>
+  );
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <ToastProvider>
+        <DialogoProvider>
+          <AuthProvider>
+            <Rutas />
+          </AuthProvider>
+        </DialogoProvider>
+      </ToastProvider>
+    </HashRouter>
+  );
+}

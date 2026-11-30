@@ -1,0 +1,141 @@
+// Lógica de registros, alertas e indicadores para los informes.
+import { db } from "./db";
+import { MODULOS, getSubmodulo } from "./modules";
+import { uid, fmtFecha, fmtNum, diasHasta, enPeriodo, nombreTrabajador } from "./util";
+
+export async function guardarRegistro({ id, empresaId, modulo, tipo, trabajadorId, datos, usuarioId }) {
+  const trabajador = trabajadorId ? await db.trabajadores.get(trabajadorId) : null;
+  const ahora = new Date().toISOString();
+  const previo = id ? await db.registros.get(id) : null;
+  const reg = {
+    id: id || uid(),
+    empresaId, modulo, tipo,
+    trabajadorId: trabajadorId || null,
+    fecha: datos.fecha || ahora.slice(0, 10),
+    // El área se guarda en el registro para que los informes por área sean históricos
+    area: (datos.area || trabajador?.area || previo?.area || "").trim(),
+    datos,
+    creado: previo?.creado || ahora,
+    creadoPor: previo?.creadoPor || usuarioId,
+    actualizado: ahora,
+  };
+  await db.registros.put(reg);
+  return reg;
+}
+
+// Valor legible de un campo de un registro
+export function valorCampo(def, reg, mapas) {
+  if (def === "trabajador" || def?.clave === "trabajador") return nombreTrabajador(mapas.trabajadores.get(reg.trabajadorId));
+  const v = reg.datos?.[def.clave];
+  if (v === undefined || v === null || v === "") return "—";
+  switch (def.tipo) {
+    case "fecha": return fmtFecha(v);
+    case "numero": return fmtNum(v);
+    case "si_no": return v ? "Sí" : "No";
+    case "trabajador": return nombreTrabajador(mapas.trabajadores.get(v));
+    case "vehiculo": return mapas.vehiculos.get(v)?.datos?.placa || "—";
+    default: return String(v);
+  }
+}
+
+export function columnasDe(sub) {
+  return sub.columnas.map((c) => (c === "trabajador" ? { clave: "trabajador", etiqueta: "Trabajador" } : sub.campos.find((f) => f.clave === c))).filter(Boolean);
+}
+
+// Convierte registros en filas para Excel
+export function filasExcel(sub, regs, mapas) {
+  return regs.map((r) => {
+    const f = {};
+    if (sub.porTrabajador) {
+      const t = mapas.trabajadores.get(r.trabajadorId);
+      f["Trabajador"] = nombreTrabajador(t);
+      f["Documento"] = t?.documento || "";
+    }
+    f["Área"] = r.area || "";
+    for (const c of sub.campos) f[c.etiqueta] = valorCampo(c, r, mapas);
+    return f;
+  });
+}
+
+const CERRADOS = ["Ejecutada", "Cancelada", "Cerrada", "Terminado"];
+
+// Alertas de vencimientos (exámenes, licencias, SOAT, contratos, etc.)
+export function calcularAlertas({ registros, trabajadores, puedeVer, dias = 30 }) {
+  const mapaT = new Map(trabajadores.map((t) => [t.id, t]));
+  const alertas = [];
+  const ultimo = new Map(); // último registro por trabajador y tipo
+  for (const r of registros) {
+    const sub = getSubmodulo(r.modulo, r.tipo);
+    if (!sub || !puedeVer(r.modulo, r.tipo)) continue;
+    if (sub.porTrabajador) {
+      const k = r.tipo + "|" + r.trabajadorId;
+      const prev = ultimo.get(k);
+      if (!prev || (r.fecha || "") > (prev.fecha || "")) ultimo.set(k, r);
+    } else ultimo.set(r.id, r);
+  }
+  for (const r of ultimo.values()) {
+    const sub = getSubmodulo(r.modulo, r.tipo);
+    if (CERRADOS.includes(r.datos?.estado)) continue;
+    const t = mapaT.get(r.trabajadorId);
+    if (t?.estado === "Retirado") continue;
+    for (const c of sub.campos.filter((x) => x.alerta)) {
+      const v = r.datos?.[c.clave];
+      const d = diasHasta(v);
+      if (d !== null && d <= dias) {
+        alertas.push({
+          id: r.id + c.clave, dias: d, fecha: v, modulo: r.modulo, tipo: r.tipo,
+          titulo: `${c.etiqueta}`,
+          detalle: sub.porTrabajador ? nombreTrabajador(t) : (r.datos.placa || r.datos.actividad || r.datos.descripcion || r.area || sub.nombre),
+          sub: sub.nombre, trabajadorId: r.trabajadorId, registroId: r.id,
+        });
+      }
+    }
+  }
+  if (puedeVer("pesv")) {
+    for (const t of trabajadores) {
+      if (!t.esConductor || t.estado === "Retirado") continue;
+      const d = diasHasta(t.licenciaVence);
+      if (d !== null && d <= dias) alertas.push({ id: "lic" + t.id, dias: d, fecha: t.licenciaVence, modulo: "pesv", titulo: "Licencia de conducción vence", detalle: nombreTrabajador(t), sub: "Conductores", trabajadorId: t.id });
+    }
+  }
+  return alertas.sort((a, b) => a.dias - b.dias);
+}
+
+export const sumar = (regs, campo) => regs.reduce((s, r) => s + (Number(r.datos?.[campo]) || 0), 0);
+
+// Trabajadores vinculados en una fecha (para indicadores)
+export function trabajadoresEnMes(trabajadores, anio, mes) {
+  const finMes = `${anio}-${String(mes).padStart(2, "0")}-31`;
+  const iniMes = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  return trabajadores.filter((t) => (!t.fechaIngreso || t.fechaIngreso <= finMes) && (!t.fechaRetiro || t.fechaRetiro >= iniMes) && !(t.estado === "Retirado" && !t.fechaRetiro)).length;
+}
+
+// Indicadores mínimos de SST (Resolución 0312 de 2019, art. 30)
+export function indicadoresSST(registros, trabajadores, anio, mes) {
+  const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
+  return meses.map((m) => {
+    const n = trabajadoresEnMes(trabajadores, anio, m) || 0;
+    const acc = registros.filter((r) => r.tipo === "accidentes" && enPeriodo(r.fecha, anio, m));
+    const at = acc.filter((r) => ["Accidente de trabajo", "Accidente mortal"].includes(r.datos?.tipoEvento));
+    const mortales = acc.filter((r) => r.datos?.tipoEvento === "Accidente mortal" || r.datos?.gravedad === "Mortal");
+    const el = acc.filter((r) => r.datos?.tipoEvento === "Enfermedad laboral");
+    const diasAT = sumar(at, "diasIncapacidad") + sumar(at, "diasCargados");
+    const aus = registros.filter((r) => r.tipo === "ausentismo" && enPeriodo(r.fecha, anio, m));
+    const diasAus = sumar(aus, "dias");
+    const programados = n * 30;
+    return {
+      mes: m, trabajadores: n, accidentes: at.length, mortales: mortales.length, enfermedades: el.length, diasAT, diasAusencia: diasAus,
+      frecuencia: n ? (at.length / n) * 100 : 0,
+      severidad: n ? (diasAT / n) * 100 : 0,
+      mortalidad: at.length ? (mortales.length / at.length) * 100 : 0,
+      ausentismo: programados ? (diasAus / programados) * 100 : 0,
+    };
+  });
+}
+
+export function mapasDe(trabajadores, vehiculos) {
+  return { trabajadores: new Map(trabajadores.map((t) => [t.id, t])), vehiculos: new Map(vehiculos.map((v) => [v.id, v])) };
+}
+
+export const subsVisibles = (puedeVer) =>
+  MODULOS.filter((m) => puedeVer(m.clave)).map((m) => ({ ...m, submodulos: m.submodulos.filter((s) => puedeVer(m.clave, s.clave)) }));
