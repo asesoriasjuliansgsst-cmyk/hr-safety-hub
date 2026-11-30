@@ -1,7 +1,8 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, KeyRound, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
+import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, KeyRound, ChevronDown, ArrowLeftRight, Gauge, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth, empresaBloqueada } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
@@ -69,8 +70,47 @@ function Indicador({ enLinea }) {
   return <span className="estado-sinc verde"><Cloud size={14} />Guardado en la nube</span>;
 }
 
+// Menú desplegable: cada sistema con sus submódulos. El sistema elegido aparece primero y abierto.
+function MenuModulos() {
+  const { puedeVer, sistema } = useAuth();
+  const { pathname } = useLocation();
+  const visibles = MODULOS.filter((m) => puedeVer(m.clave));
+  const ordenados = [...visibles.filter((m) => m.clave === sistema), ...visibles.filter((m) => m.clave !== sistema)];
+  const actual = pathname.split("/")[1] === "m" ? pathname.split("/")[2] : null;
+  const [abiertos, setAbiertos] = useState(() => new Set([sistema].filter(Boolean)));
+  useEffect(() => { if (actual) setAbiertos((a) => (a.has(actual) ? a : new Set([...a, actual]))); }, [actual]);
+  const alternar = (k) => setAbiertos((a) => { const n = new Set(a); n.has(k) ? n.delete(k) : n.add(k); return n; });
+
+  return ordenados.map((m) => {
+    const abierto = abiertos.has(m.clave);
+    return (
+      <div key={m.clave} className={"acordeon" + (abierto ? " abierto" : "") + (m.clave === sistema ? " principal" : "")}>
+        <button className={"side-link acordeon-cab" + (actual === m.clave ? " dentro" : "")} onClick={() => alternar(m.clave)} aria-expanded={abierto}>
+          <Tile icono={m.icono} color={m.color} />
+          <span style={{ flex: 1, textAlign: "left" }}>{m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}</span>
+          <ChevronDown size={17} className="acordeon-flecha" />
+        </button>
+        {abierto && (
+          <div className="acordeon-cuerpo">
+            <NavLink end to={`/m/${m.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
+              <Gauge size={15} />Resumen del sistema
+            </NavLink>
+            {m.submodulos.filter((s) => puedeVer(m.clave, s.clave)).map((s) => (
+              <NavLink key={s.clave} to={`/m/${m.clave}/${s.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
+                <span className="side-sub-punto" style={{ background: s.color }} />{s.nombre}
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  });
+}
+
 export default function Shell({ children }) {
-  const { usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, logout } = useAuth();
+  const { usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, logout, sistema, elegirSistema } = useAuth();
+  const navegar = useNavigate();
+  const modSistema = getModulo(sistema);
   const empresas = useLiveQuery(() => (esSuper ? db.empresas.orderBy("nombre").toArray() : []), [esSuper], []);
   const marca = useMarca();
   const enLinea = useEnLinea();
@@ -114,11 +154,7 @@ export default function Shell({ children }) {
         <Enlace to="/trabajadores" color="#5856D6" icono={<Users size={17} />}>Trabajadores</Enlace>
 
         <div className="side-sec">Sistemas de gestión</div>
-        {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
-          <NavLink key={m.clave} to={`/m/${m.clave}`} className={({ isActive }) => "side-link" + (isActive ? " activo" : "")}>
-            <Tile icono={m.icono} color={m.color} />{m.nombre}
-          </NavLink>
-        ))}
+        <MenuModulos />
         <Enlace to="/informes" color="#FF2D55" icono={<FileChartColumn size={17} />}>Informes</Enlace>
 
         {esSuper && (<>
@@ -143,6 +179,13 @@ export default function Shell({ children }) {
             {migas.filter(Boolean).map((m) => <span key={m}><span className="migas-sep">/</span>{m}</span>)}
           </div>
           <div className="topbar-der">
+            {modSistema && (
+              <button className="sistema-chip" onClick={() => { elegirSistema(null); navegar("/"); }} title="Cambiar de sistema">
+                <Tile icono={modSistema.icono} color={modSistema.color} />
+                <span>{modSistema.clave === "rrhh" ? "Recursos Humanos" : modSistema.nombre}</span>
+                <ArrowLeftRight size={15} />
+              </button>
+            )}
             <Indicador enLinea={enLinea} />
             <div className="usuario-chip">
               <span className="usuario-ini">{(usuario?.nombre || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
@@ -163,7 +206,7 @@ export default function Shell({ children }) {
       <nav className="tabbar no-imprimir">
         <NavLink to="/" end className={({ isActive }) => (isActive ? "activo" : "")}><House size={24} />Inicio</NavLink>
         <NavLink to="/trabajadores" className={({ isActive }) => (isActive ? "activo" : "")}><Users size={24} />Personal</NavLink>
-        <NavLink to="/modulos" className={() => (loc.pathname.startsWith("/m") ? "activo" : "")}><LayoutGrid size={24} />Módulos</NavLink>
+        <NavLink to={sistema ? `/m/${sistema}` : "/modulos"} className={() => (loc.pathname.startsWith("/m") ? "activo" : "")}><LayoutGrid size={24} />{modSistema ? (modSistema.clave === "rrhh" ? "RRHH" : modSistema.nombre) : "Módulos"}</NavLink>
         <NavLink to="/informes" className={({ isActive }) => (isActive ? "activo" : "")}><FileChartColumn size={24} />Informes</NavLink>
         <NavLink to={esSuper ? "/admin/empresas" : "/ajustes"} className={() => (loc.pathname.startsWith("/admin") || loc.pathname.startsWith("/ajustes") ? "activo" : "")}>
           {esSuper ? <Building2 size={24} /> : <Settings size={24} />}{esSuper ? "Empresas" : "Ajustes"}

@@ -256,13 +256,21 @@ export function AuthProvider({ children }) {
     return sub ? pm.subs?.[sub] !== false : true;
   }, [esSuper, empresa]);
 
+  // Sistema elegido al iniciar sesión (SG-SST, RRHH o PESV). Dura mientras la pestaña esté abierta.
+  const [sistema, setSistema] = useState(() => { try { return sessionStorage.getItem("sistema"); } catch { return null; } });
+  const elegirSistema = useCallback((clave) => {
+    try { clave ? sessionStorage.setItem("sistema", clave) : sessionStorage.removeItem("sistema"); } catch { /* sin almacenamiento */ }
+    setSistema(clave);
+  }, []);
+  const salirTodo = useCallback(() => { elegirSistema(null); sesion.logout(); }, [elegirSistema, sesion]);
+
   const puedeInforme = useCallback((tipo) => esSuper || empresa?.permisos?.informes?.[tipo] !== false, [esSuper, empresa]);
   const puedeEditar = esSuper || usuario?.rol === "editor";
   // En la nube, la empresa del usuario puede tardar un momento en llegar
   const cargando = sesion.cargando || (usuario && empresaId && empresa === undefined) || (modoNube && usuario && !esSuper && empresaId && !empresa);
 
   return (
-    <AuthCtx.Provider value={{ ...sesion, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube }}>
+    <AuthCtx.Provider value={{ ...sesion, logout: salirTodo, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube, sistema, elegirSistema }}>
       {children}
     </AuthCtx.Provider>
   );
