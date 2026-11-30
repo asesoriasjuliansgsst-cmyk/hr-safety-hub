@@ -1,8 +1,8 @@
 import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
-import { AuthProvider, useAuth } from "@/lib/auth";
+import { AuthProvider, useAuth, empresaBloqueada } from "@/lib/auth";
 import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
-import { ConfiguracionInicial, Login, Suspendida } from "@/pages/Acceso";
+import { ConfiguracionInicial, Login, Suspendida, SinAcceso } from "@/pages/Acceso";
 import Inicio from "@/pages/Inicio";
 import Trabajadores, { TrabajadorDetalle } from "@/pages/Trabajadores";
 import { ListaModulos, Modulo, Submodulo } from "@/pages/Modulos";
@@ -14,12 +14,13 @@ import Ajustes from "@/pages/Ajustes";
 const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
 
 function Rutas() {
-  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId } = useAuth();
+  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso } = useAuth();
 
-  if (cargando) return <div className="acceso"><div className="muted">Cargando…</div></div>;
+  if (sinAcceso) return <SinAcceso />;
+  if (cargando) return <div className="cargando"><div className="spinner" />Cargando…</div>;
   if (totalUsuarios === 0) return <ConfiguracionInicial />;
   if (!usuario) return <Login />;
-  if (!esSuper && empresa?.estado === "suspendida") return <Suspendida />;
+  if (!esSuper && empresaBloqueada(empresa)) return <Suspendida />;
 
   return (
     <Shell>

@@ -7,7 +7,8 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, Navigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, ChevronLeft, ImagePlus, Lock, Unlock, Trash2, KeyRound, Download, CircleDollarSign } from "lucide-react";
-import { useAuth, crearEmpresa, crearUsuario, cambiarClave } from "@/lib/auth";
+import { useAuth, crearEmpresa, crearUsuario, cambiarClave, empresaBloqueada } from "@/lib/auth";
+import { modoNube, enviarCorreoClave } from "@/lib/nube";
 import { db, exportarTodo } from "@/lib/db";
 import { MODULOS, TIPOS_INFORME } from "@/lib/modules";
 import { leerImagen, fmtFecha, fmtDinero, diasHasta, sumarMeses, hoyISO, uid, descargar } from "@/lib/util";
@@ -16,6 +17,7 @@ import { LogoEmpresa } from "@/components/app/Shell";
 
 function EstadoEmpresa({ e }) {
   if (e.estado === "suspendida") return <span className="pill rojo"><Lock size={11} />Suspendida</span>;
+  if (empresaBloqueada(e)) return <span className="pill rojo"><Lock size={11} />Bloqueada por mora</span>;
   const d = diasHasta(e.pago?.proximoPago);
   if (d !== null && d < 0) return <span className="pill naranja">En mora</span>;
   return <span className="pill verde">Activa</span>;
@@ -143,6 +145,15 @@ export function EmpresaDetalle() {
         <div style={{ flex: 1, minWidth: 220, display: "grid", gap: 10 }}>
           <div className="campo"><label>Razón social</label><input className="input" defaultValue={e.nombre} onBlur={(ev) => ev.target.value.trim() && upd({ nombre: ev.target.value.trim() })} /></div>
           <div className="campo"><label>NIT</label><input className="input" defaultValue={e.nit} onBlur={(ev) => upd({ nit: ev.target.value })} /></div>
+          <div className="campo"><label>Color corporativo</label>
+            <div className="fila-flex">
+              {["#0A5CC2", "#0E7C66", "#1D3557", "#B42318", "#C2410C", "#6D28D9", "#334155"].map((c) => (
+                <button key={c} type="button" aria-label={`Color ${c}`} onClick={() => upd({ color: c })}
+                  style={{ width: 30, height: 30, borderRadius: "50%", border: (e.color || "#0A5CC2") === c ? "3px solid var(--texto)" : "2px solid var(--fondo-2)", background: c, boxShadow: "0 0 0 1px var(--separador)" }} />
+              ))}
+              <input type="color" aria-label="Otro color" value={e.color || "#0A5CC2"} onChange={(ev) => upd({ color: ev.target.value })} style={{ width: 36, height: 32, border: 0, background: "none", padding: 0 }} />
+            </div>
+          </div>
           <div className="fila-flex"><EstadoEmpresa e={e} />{e.estado === "suspendida" && <span className="muted" style={{ fontSize: 14 }}>{e.motivoSuspension}</span>}</div>
         </div>
       </div>
@@ -205,12 +216,14 @@ export function EmpresaDetalle() {
       </div>
       <div className="lista sin-icono">
         {usuarios.length === 0 && <div className="fila muted">Esta empresa aún no tiene usuarios para ingresar.</div>}
+        {modoNube && usuarios.length > 0 && <div className="fila muted" style={{ fontSize: 13, whiteSpace: "normal" }}>Si un usuario olvida su contraseña: si se creó con un correo real, toque la llave para enviarle un correo de recuperación; si no, desactívelo y créele uno nuevo.</div>}
         {usuarios.map((u) => (
           <div key={u.id} className="fila" style={{ flexWrap: "wrap" }}>
             <div className="cuerpo"><div className="t1">{u.nombre}</div><div className="t2">Usuario: <b>{u.usuario}</b> · {u.rol === "editor" ? "Puede registrar y editar" : "Solo consulta"}</div></div>
             <select className="select" style={{ maxWidth: 150 }} value={u.rol} onChange={(ev) => db.usuarios.update(u.id, { rol: ev.target.value })}><option value="editor">Editor</option><option value="lector">Solo lectura</option></select>
             <Switch checked={u.activo !== false} onChange={(v) => db.usuarios.update(u.id, { activo: v })} />
-            <button className="btn texto peq" onClick={() => setClaveDe(u)} title="Cambiar contraseña"><KeyRound size={16} /></button>
+            {!modoNube && <button className="btn texto peq" onClick={() => setClaveDe(u)} title="Cambiar contraseña"><KeyRound size={16} /></button>}
+            {modoNube && u.usuario.includes("@") && <button className="btn texto peq" title="Enviar correo para restablecer la contraseña" onClick={async () => { try { await enviarCorreoClave(u.usuario); avisar("Correo enviado a " + u.usuario); } catch (err) { dialogo.informar({ titulo: "No se pudo enviar", mensaje: err.message }); } }}><KeyRound size={16} /></button>}
             <button className="btn texto rojo peq" onClick={async () => (await dialogo.confirmar({ titulo: `¿Eliminar el usuario ${u.usuario}?`, mensaje: "Esa persona ya no podrá ingresar.", boton: "Eliminar", peligro: true })) && db.usuarios.delete(u.id)}><Trash2 size={16} /></button>
           </div>
         ))}
@@ -242,7 +255,7 @@ function NuevoUsuario({ empresaId, onCerrar }) {
     <Hoja titulo="Nuevo usuario" onCerrar={onCerrar}>
       <form onSubmit={guardar} style={{ display: "grid", gap: 14 }}>
         <div className="campo"><label>Nombre de la persona</label><input className="input" required value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></div>
-        <div className="campo"><label>Usuario (para ingresar)</label><input className="input" required autoCapitalize="none" value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value })} /></div>
+        <div className="campo"><label>Usuario (para ingresar){modoNube ? " o correo electrónico" : ""}</label><input className="input" required autoCapitalize="none" value={f.usuario} onChange={(e) => setF({ ...f, usuario: e.target.value })} /></div>
         <div className="campo"><label>Contraseña</label><input className="input" required value={f.clave} onChange={(e) => setF({ ...f, clave: e.target.value })} /></div>
         <div className="campo"><label>Permiso</label><select className="select" value={f.rol} onChange={(e) => setF({ ...f, rol: e.target.value })}><option value="editor">Editor (registra y edita)</option><option value="lector">Solo lectura</option></select></div>
         {error && <div className="error">{error}</div>}

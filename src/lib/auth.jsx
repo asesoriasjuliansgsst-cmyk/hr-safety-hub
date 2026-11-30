@@ -6,11 +6,15 @@
 //   - editor     : usuario de una empresa que puede registrar y editar.
 //   - lector     : usuario de una empresa que solo puede consultar.
 // =====================================================================
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
 import { uid, diasHasta } from "./util";
 import { permisosPorDefecto } from "./modules";
+import {
+  modoNube, auth, escucharSesion, ingresar, salir, hayAdministrador, perfilDoc, onSnapshot,
+  iniciarSincronizacion, crearUsuarioNube, cambiarMiClave, cargarMarcaPublica,
+} from "./nube";
 
 // ---------- SHA-256 (funciona incluso sin conexión segura) ----------
 function sha256Js(ascii) {
@@ -66,6 +70,7 @@ export async function hashClave(clave, sal) {
 }
 
 export async function crearUsuario({ nombre, usuario, clave, rol, empresaId = null }) {
+  if (modoNube) return crearUsuarioNube({ nombre, usuario, clave, rol, empresaId });
   const u = usuario.trim().toLowerCase();
   if (await db.usuarios.where("usuario").equals(u).first()) throw new Error("Ese nombre de usuario ya existe.");
   const sal = uid();
@@ -75,6 +80,10 @@ export async function crearUsuario({ nombre, usuario, clave, rol, empresaId = nu
 }
 
 export async function cambiarClave(usuarioId, clave) {
+  if (modoNube) {
+    if (usuarioId !== auth.currentUser?.uid) throw new Error("En la nube, cada persona cambia su propia contraseña desde Ajustes. Si la olvidó, desactive ese usuario y cree uno nuevo.");
+    return cambiarMiClave(clave);
+  }
   const sal = uid();
   await db.usuarios.update(usuarioId, { sal, hash: await hashClave(clave, sal) });
 }
@@ -115,19 +124,25 @@ const escribir = (k, v) => { try { v === null ? localStorage.removeItem(k) : loc
 
 const AuthCtx = createContext(null);
 
-export function AuthProvider({ children }) {
+// ¿La empresa está bloqueada? (suspendida a mano o por mora automática)
+export function empresaBloqueada(e) {
+  if (!e) return false;
+  if (e.estado === "suspendida") return true;
+  const p = e.pago || {};
+  if (p.autoSuspender && p.proximoPago) {
+    const d = diasHasta(p.proximoPago);
+    if (d !== null && d < -(Number(p.diasGracia) || 0)) return true;
+  }
+  return false;
+}
+
+// ---------- Sesión en modo local (solo este dispositivo) ----------
+function useSesionLocal() {
   const [usuarioId, setUsuarioId] = useState(() => leer("sesion"));
-  const [empresaSel, setEmpresaSel] = useState(() => leer("empresaSel"));
   const [listo, setListo] = useState(false);
-
-  useEffect(() => { verificarMoras().finally(() => setListo(true)); }, []);
-
+  useEffect(() => { if (!modoNube) verificarMoras().finally(() => setListo(true)); }, []);
   const totalUsuarios = useLiveQuery(() => db.usuarios.count(), [], null);
   const usuario = useLiveQuery(() => (usuarioId ? db.usuarios.get(usuarioId) : null), [usuarioId], undefined);
-  const esSuper = usuario?.rol === "superadmin";
-  const empresaId = esSuper ? empresaSel : usuario?.empresaId;
-  const empresa = useLiveQuery(() => (empresaId ? db.empresas.get(empresaId) : null), [empresaId], undefined);
-
   const login = useCallback(async (nombreUsuario, clave) => {
     const u = await db.usuarios.where("usuario").equals(nombreUsuario.trim().toLowerCase()).first();
     if (!u || u.hash !== (await hashClave(clave, u.sal))) throw new Error("Usuario o contraseña incorrectos.");
@@ -136,10 +151,63 @@ export function AuthProvider({ children }) {
     escribir("sesion", u.id);
     setUsuarioId(u.id);
   }, []);
-
   const logout = useCallback(() => { escribir("sesion", null); setUsuarioId(null); }, []);
+  return { usuario, login, logout, totalUsuarios, cargando: !listo || totalUsuarios === null || usuario === undefined, sinAcceso: false };
+}
+
+// ---------- Sesión en modo nube (Google Cloud) ----------
+function useSesionNube() {
+  const [fbUser, setFbUser] = useState(undefined);
+  const [perfil, setPerfil] = useState(undefined);
+  const [hayAdmin, setHayAdmin] = useState(null);
+  const sincronizado = useRef("");
+
+  useEffect(() => (modoNube ? escucharSesion(setFbUser) : undefined), []);
+
+  useEffect(() => {
+    if (!modoNube || fbUser === undefined) return;
+    if (!fbUser) { setPerfil(null); sincronizado.current = ""; hayAdministrador().then(setHayAdmin); cargarMarcaPublica(); return; }
+    setPerfil(undefined);
+    return onSnapshot(perfilDoc(fbUser.uid), (d) => {
+      if (d.exists()) setPerfil({ ...d.data(), id: d.id });
+      else if (!d.metadata.fromCache) setPerfil(null);
+    }, () => setPerfil(null));
+  }, [fbUser]);
+
+  // Inicia la sincronización cuando se conoce el perfil (y si cambia su rol o empresa)
+  useEffect(() => {
+    if (!perfil || perfil.activo === false) return;
+    const clave = perfil.id + "|" + perfil.rol + "|" + perfil.empresaId;
+    if (sincronizado.current === clave) return;
+    sincronizado.current = clave;
+    iniciarSincronizacion(perfil);
+  }, [perfil]);
+
+  const login = useCallback((u, c) => ingresar(u, c), []);
+  const logout = useCallback(() => { salir(); }, []);
+  const activo = perfil && perfil.activo !== false ? perfil : null;
+  return {
+    usuario: fbUser ? activo : null,
+    login, logout,
+    totalUsuarios: fbUser ? 1 : hayAdmin === false ? 0 : 1,
+    cargando: fbUser === undefined || (fbUser && perfil === undefined) || (!fbUser && hayAdmin === null),
+    sinAcceso: !!fbUser && perfil !== undefined && !activo,
+  };
+}
+
+export function AuthProvider({ children }) {
+  const sesion = (modoNube ? useSesionNube : useSesionLocal)();
+  const { usuario } = sesion;
+  const [empresaSel, setEmpresaSel] = useState(() => leer("empresaSel"));
+  const esSuper = usuario?.rol === "superadmin";
+  const empresaId = esSuper ? empresaSel : usuario?.empresaId;
+  const empresa = useLiveQuery(() => (empresaId ? db.empresas.get(empresaId) : null), [empresaId], undefined);
 
   const elegirEmpresa = useCallback((id) => { escribir("empresaSel", id); setEmpresaSel(id); }, []);
+
+  // En un equipo nuevo, el administrador abre automáticamente la primera empresa
+  const primera = useLiveQuery(() => (esSuper && !empresaSel ? db.empresas.orderBy("nombre").first() : null), [esSuper, empresaSel], null);
+  useEffect(() => { if (primera?.id) elegirEmpresa(primera.id); }, [primera?.id, elegirEmpresa]);
 
   // ¿Puede ver este módulo/submódulo/informe?
   const puedeVer = useCallback((mod, sub) => {
@@ -150,13 +218,12 @@ export function AuthProvider({ children }) {
   }, [esSuper, empresa]);
 
   const puedeInforme = useCallback((tipo) => esSuper || empresa?.permisos?.informes?.[tipo] !== false, [esSuper, empresa]);
-
   const puedeEditar = esSuper || usuario?.rol === "editor";
-
-  const cargando = !listo || totalUsuarios === null || usuario === undefined || (empresaId && empresa === undefined);
+  // En la nube, la empresa del usuario puede tardar un momento en llegar
+  const cargando = sesion.cargando || (usuario && empresaId && empresa === undefined) || (modoNube && usuario && !esSuper && empresaId && !empresa);
 
   return (
-    <AuthCtx.Provider value={{ usuario, esSuper, empresa, empresaId, login, logout, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, totalUsuarios }}>
+    <AuthCtx.Provider value={{ ...sesion, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube }}>
       {children}
     </AuthCtx.Provider>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Upload, ImagePlus, Smartphone, KeyRound, ShieldCheck } from "lucide-react";
+import { Download, Upload, ImagePlus, Smartphone, KeyRound, ShieldCheck, Cloud, HardDrive } from "lucide-react";
+import { modoNube } from "@/lib/nube";
 import { useAuth } from "@/lib/auth";
 import { exportarTodo, importarTodo, getConfig, setConfig } from "@/lib/db";
 import { descargar, hoyISO, leerImagen } from "@/lib/util";
@@ -46,7 +47,10 @@ export default function Ajustes() {
     if (!f) return;
     if (!(await dialogo.confirmar({ titulo: "¿Importar esta copia?", mensaje: "Se agregarán los datos del archivo. Si hay registros iguales, se reemplazarán por los del archivo.", boton: "Importar" }))) return;
     try {
-      await importarTodo(JSON.parse(await f.text()));
+      const json = JSON.parse(await f.text());
+      // En la nube los usuarios se crean con su propia cuenta segura: no se importan
+      if (modoNube && json?.datos) json.datos.usuarios = [];
+      await importarTodo(json);
       avisar("Datos restaurados");
     } catch (err) {
       dialogo.informar({ titulo: "No se pudo importar", mensaje: err.message || "El archivo no es válido." });
@@ -87,16 +91,21 @@ export default function Ajustes() {
         </>
       )}
 
+      <div className="h-seccion">Almacenamiento</div>
+      {modoNube
+        ? <div className="banner azul"><Cloud size={18} />Sus datos se guardan en Google Cloud (Firebase) y se sincronizan entre todos sus dispositivos. Sin internet puede seguir trabajando: los cambios se suben al volver la conexión.</div>
+        : <div className="banner naranja"><HardDrive size={18} />Sus datos se guardan solo en este dispositivo. Descargue una copia con frecuencia, o active Google Cloud para tenerlos en todos sus equipos.</div>}
+
       <div className="h-seccion">Copias de seguridad</div>
-      <div className="banner azul"><ShieldCheck size={18} />Sus datos se guardan en este dispositivo. Descargue una copia con frecuencia (por ejemplo cada semana) y guárdela en Drive o en su correo.</div>
+      {!modoNube && <div className="banner azul"><ShieldCheck size={18} />Descargue una copia con frecuencia (por ejemplo cada semana) y guárdela en Drive o en su correo.</div>}
       <div className="lista">
         {empresaId && <button className="fila" onClick={() => exportar(true)}><Tile color="#34C759"><Download size={16} /></Tile><div className="cuerpo"><div className="t1">Descargar copia de {empresa?.nombre}</div><div className="t2">Solo los datos de esta empresa</div></div></button>}
         {esSuper && <button className="fila" onClick={() => exportar(false)}><Tile color="#34C759"><Download size={16} /></Tile><div className="cuerpo"><div className="t1">Descargar copia completa</div><div className="t2">Todas las empresas, usuarios y registros</div></div></button>}
-        {esSuper && <label className="fila" style={{ cursor: "pointer" }}><Tile color="#FF9500"><Upload size={16} /></Tile><div className="cuerpo"><div className="t1">Restaurar / importar copia</div><div className="t2">Pasar datos desde otro dispositivo</div></div><input type="file" accept="application/json,.json" hidden onChange={importar} /></label>}
+        {esSuper && <label className="fila" style={{ cursor: "pointer" }}><Tile color="#FF9500"><Upload size={16} /></Tile><div className="cuerpo"><div className="t1">{modoNube ? "Subir una copia a la nube" : "Restaurar / importar copia"}</div><div className="t2">{modoNube ? "Pase a Google Cloud los datos que tenía en un dispositivo" : "Pasar datos desde otro dispositivo"}</div></div><input type="file" accept="application/json,.json" hidden onChange={importar} /></label>}
       </div>
       {persistente === false && <p className="muted" style={{ fontSize: 13 }}>Consejo: instale la app para que el navegador no borre los datos cuando falte espacio.</p>}
 
-      <p className="muted" style={{ fontSize: 12, textAlign: "center", marginTop: 30 }}>SG-SST Hub · versión 1.0 · funciona sin internet</p>
+      <p className="muted" style={{ fontSize: 12, textAlign: "center", marginTop: 30 }}>SG-SST Hub · versión 2.0 · {modoNube ? "Google Cloud" : "modo local"} · funciona sin internet</p>
       {clave && <CambiarClave usuario={usuario} onCerrar={() => setClave(false)} />}
     </>
   );

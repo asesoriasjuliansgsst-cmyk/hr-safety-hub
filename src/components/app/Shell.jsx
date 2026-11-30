@@ -1,11 +1,14 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, WifiOff } from "lucide-react";
+import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { MODULOS } from "@/lib/modules";
+import { useAuth, empresaBloqueada } from "@/lib/auth";
+import { db, getConfig } from "@/lib/db";
+import { MODULOS, getModulo } from "@/lib/modules";
+import { modoNube } from "@/lib/nube";
 import { Tile } from "./ui";
+
+export const COLOR_CORPORATIVO = "#0A5CC2";
 
 function useEnLinea() {
   const [en, setEn] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
@@ -17,9 +20,22 @@ function useEnLinea() {
   return en;
 }
 
+// Estado de la sincronización con Google Cloud
+function useEstadoNube() {
+  const [pendientes, setPendientes] = useState(0);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const a = (e) => setPendientes(e.detail.pendientes);
+    const b = (e) => { setError(e.detail); setTimeout(() => setError(""), 6000); };
+    window.addEventListener("nube-estado", a); window.addEventListener("nube-error", b);
+    return () => { window.removeEventListener("nube-estado", a); window.removeEventListener("nube-error", b); };
+  }, []);
+  return { pendientes, error };
+}
+
 export function LogoEmpresa({ empresa, size = 40 }) {
-  if (empresa?.logo) return <img src={empresa.logo} alt="" style={{ width: size, height: size, borderRadius: size / 4, objectFit: "contain", background: "#fff" }} />;
-  return <span className="logo-ph" style={{ width: size, height: size }}>{(empresa?.nombre || "S")[0]}</span>;
+  if (empresa?.logo) return <img src={empresa.logo} alt="" style={{ width: size, height: size, borderRadius: size / 4, objectFit: "contain", background: "#fff", flexShrink: 0 }} />;
+  return <span className="logo-ph" style={{ width: size, height: size, fontSize: size * 0.42, background: empresa?.color || undefined }}>{(empresa?.nombre || "S")[0]}</span>;
 }
 
 const Enlace = ({ to, icono, color, children, end }) => (
@@ -29,36 +45,78 @@ const Enlace = ({ to, icono, color, children, end }) => (
   </NavLink>
 );
 
+const SECCIONES = { "": "Inicio", trabajadores: "Trabajadores", modulos: "Módulos", informes: "Informes", admin: "Administración", ajustes: "Ajustes" };
+function useMigas() {
+  const { pathname } = useLocation();
+  const partes = pathname.split("/").filter(Boolean);
+  if (partes[0] === "m") {
+    const m = getModulo(partes[1]);
+    const s = m?.submodulos.find((x) => x.clave === partes[2]);
+    return [m?.nombre, s?.nombre].filter(Boolean);
+  }
+  return [SECCIONES[partes[0] || ""] || ""];
+}
+
+function Indicador({ enLinea }) {
+  const { pendientes, error } = useEstadoNube();
+  if (error) return <span className="estado-sinc rojo" title={error}><TriangleAlert size={14} />{error}</span>;
+  if (!modoNube) return <span className="estado-sinc"><HardDrive size={14} />Local</span>;
+  if (!enLinea) return <span className="estado-sinc naranja"><WifiOff size={14} />Sin conexión{pendientes ? ` · ${pendientes} por subir` : ""}</span>;
+  if (pendientes) return <span className="estado-sinc azul"><CloudUpload size={14} />Sincronizando…</span>;
+  return <span className="estado-sinc verde"><Cloud size={14} />Guardado en la nube</span>;
+}
+
 export default function Shell({ children }) {
   const { usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, logout } = useAuth();
   const empresas = useLiveQuery(() => (esSuper ? db.empresas.orderBy("nombre").toArray() : []), [esSuper], []);
+  const marca = useLiveQuery(() => getConfig("marca", null), [], null);
   const enLinea = useEnLinea();
   const loc = useLocation();
+  const migas = useMigas();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+
+  // Color corporativo de la empresa activa
+  useEffect(() => {
+    const c = empresa?.color || COLOR_CORPORATIVO;
+    document.documentElement.style.setProperty("--azul", c);
+    document.documentElement.style.setProperty("--acento", c);
+  }, [empresa?.color]);
+
+  const rol = esSuper ? "Administrador" : usuario?.rol === "editor" ? "Editor" : "Consulta";
+  const selector = (
+    <select className="select" value={empresaId || ""} onChange={(e) => elegirEmpresa(e.target.value || null)} aria-label="Empresa activa">
+      <option value="">— Elegir empresa —</option>
+      {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{empresaBloqueada(e) ? " (suspendida)" : ""}</option>)}
+    </select>
+  );
 
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="sidebar-marca">
-          <LogoEmpresa empresa={empresa} />
+        <div className="side-marca">
+          {marca?.logo ? <img src={marca.logo} alt="" /> : <span className="side-marca-ph"><Building2 size={16} /></span>}
           <div style={{ minWidth: 0 }}>
-            <div className="sidebar-titulo">{empresa?.nombre || "SG-SST Hub"}</div>
-            <div className="sidebar-sub">{esSuper ? "Administrador" : usuario?.nombre}</div>
+            <div className="side-marca-nombre">{marca?.nombre || "SG-SST Hub"}</div>
+            <div className="side-marca-lema">Sistema Integrado de Gestión</div>
           </div>
         </div>
-        {esSuper && (
-          <select className="select" value={empresaId || ""} onChange={(e) => elegirEmpresa(e.target.value || null)} aria-label="Empresa activa" style={{ marginBottom: 6 }}>
-            <option value="">— Elegir empresa —</option>
-            {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{e.estado === "suspendida" ? " (suspendida)" : ""}</option>)}
-          </select>
-        )}
-        {!enLinea && <div className="pill naranja" style={{ margin: "6px 8px" }}><WifiOff size={13} />Sin internet · funcionando local</div>}
+
+        <div className="side-empresa">
+          <div className="fila-flex" style={{ flexWrap: "nowrap" }}>
+            <LogoEmpresa empresa={empresa} size={38} />
+            <div style={{ minWidth: 0 }}>
+              <div className="side-empresa-nombre">{empresa?.nombre || "Sin empresa seleccionada"}</div>
+              <div className="side-empresa-nit">{empresa?.nit ? `NIT ${empresa.nit}` : esSuper ? "Elija una empresa" : ""}</div>
+            </div>
+          </div>
+          {esSuper && selector}
+        </div>
 
         <div className="side-sec">General</div>
-        <Enlace to="/" end color="#007AFF" icono={<House size={17} />}>Inicio</Enlace>
+        <Enlace to="/" end color="#0A84FF" icono={<House size={17} />}>Inicio</Enlace>
         <Enlace to="/trabajadores" color="#5856D6" icono={<Users size={17} />}>Trabajadores</Enlace>
 
-        <div className="side-sec">Sistemas</div>
+        <div className="side-sec">Sistemas de gestión</div>
         {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
           <NavLink key={m.clave} to={`/m/${m.clave}`} className={({ isActive }) => "side-link" + (isActive ? " activo" : "")}>
             <Tile icono={m.icono} color={m.color} />{m.nombre}
@@ -79,18 +137,29 @@ export default function Shell({ children }) {
         </div>
       </aside>
 
-      <main className="contenido">
-        {esSuper && (
-          <div className="no-imprimir mostrar-movil" style={{ marginBottom: 12 }}>
-            <select className="select" value={empresaId || ""} onChange={(e) => elegirEmpresa(e.target.value || null)} aria-label="Empresa activa">
-              <option value="">— Elegir empresa —</option>
-              {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}{e.estado === "suspendida" ? " (suspendida)" : ""}</option>)}
-            </select>
+      <div className="principal">
+        <header className="topbar no-imprimir">
+          <div className="migas">
+            <span className="migas-emp">{empresa?.nombre || marca?.nombre || "SG-SST Hub"}</span>
+            {migas.filter(Boolean).map((m) => <span key={m}><span className="migas-sep">/</span>{m}</span>)}
           </div>
-        )}
-        {!enLinea && <div className="banner naranja no-imprimir mostrar-movil"><WifiOff size={16} />Sin internet. Sus datos se guardan en este dispositivo.</div>}
-        {children}
-      </main>
+          <div className="topbar-der">
+            <Indicador enLinea={enLinea} />
+            <div className="usuario-chip">
+              <span className="usuario-ini">{(usuario?.nombre || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
+              <div className="usuario-txt"><div>{usuario?.nombre}</div><div className="muted">{rol}</div></div>
+            </div>
+          </div>
+        </header>
+
+        <main className="contenido">
+          {esSuper && <div className="no-imprimir mostrar-movil" style={{ marginBottom: 12 }}>{selector}</div>}
+          {children}
+          <footer className="pie-app no-imprimir">
+            © {new Date().getFullYear()} {marca?.nombre || "SG-SST Hub"} · Sistema Integrado de Gestión SST · RRHH · PESV
+          </footer>
+        </main>
+      </div>
 
       <nav className="tabbar no-imprimir">
         <NavLink to="/" end className={({ isActive }) => (isActive ? "activo" : "")}><House size={24} />Inicio</NavLink>
