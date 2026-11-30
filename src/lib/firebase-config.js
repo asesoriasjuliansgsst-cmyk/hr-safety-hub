@@ -7,7 +7,14 @@
 //
 //  Si se deja en null, la app funciona solo en el dispositivo (modo local).
 // =====================================================================
-export const FIREBASE_CONFIG = null;
+export const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAY3akDkawC9cxwjXnQbrRJjbkiuMYL2gs",
+  authDomain: "sgsst-hub.firebaseapp.com",
+  projectId: "sgsst-hub",
+  storageBucket: "sgsst-hub.firebasestorage.app",
+  messagingSenderId: "853917599685",
+  appId: "1:853917599685:web:23a362cf86c6245f4b2dac",
+};
 
 // Ejemplo de cómo debe quedar:
 // export const FIREBASE_CONFIG = {
