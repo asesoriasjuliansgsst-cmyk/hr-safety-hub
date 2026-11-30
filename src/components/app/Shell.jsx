@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
+import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, KeyRound, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth, empresaBloqueada } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -47,6 +47,7 @@ const Enlace = ({ to, icono, color, children, end }) => (
 );
 
 const SECCIONES = { "": "Inicio", trabajadores: "Trabajadores", modulos: "Módulos", informes: "Informes", admin: "Administración", ajustes: "Ajustes" };
+const SUB_ADMIN = { empresas: "Empresas y permisos", usuarios: "Usuarios y contraseñas" };
 function useMigas() {
   const { pathname } = useLocation();
   const partes = pathname.split("/").filter(Boolean);
@@ -55,6 +56,7 @@ function useMigas() {
     const s = m?.submodulos.find((x) => x.clave === partes[2]);
     return [m?.nombre, s?.nombre].filter(Boolean);
   }
+  if (partes[0] === "admin") return ["Administración", SUB_ADMIN[partes[1]]].filter(Boolean);
   return [SECCIONES[partes[0] || ""] || ""];
 }
 
@@ -122,6 +124,7 @@ export default function Shell({ children }) {
         {esSuper && (<>
           <div className="side-sec">Administración</div>
           <Enlace to="/admin/empresas" color="#8E8E93" icono={<Building2 size={17} />}>Empresas y permisos</Enlace>
+          <Enlace to="/admin/usuarios" color="#5856D6" icono={<KeyRound size={17} />}>Usuarios y contraseñas</Enlace>
         </>)}
 
         <div className="side-pie">

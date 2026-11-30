@@ -9,7 +9,8 @@ import { ListaModulos, Modulo, Submodulo } from "@/pages/Modulos";
 import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGeneral } from "@/pages/Informes";
 import Empresas, { EmpresaDetalle } from "@/pages/Admin";
 import Ajustes from "@/pages/Ajustes";
-import { LOGO_SISTEMA } from "@/lib/marca";
+import Usuarios from "@/pages/Usuarios";
+import { CargandoMarca } from "@/components/app/ui";
 
 // Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
 const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
@@ -18,12 +19,7 @@ function Rutas() {
   const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso } = useAuth();
 
   if (sinAcceso) return <SinAcceso />;
-  if (cargando) return (
-    <div className="cargando">
-      <div className="cargando-anillo"><img src={LOGO_SISTEMA} alt="" /></div>
-      <b>Cargando datos…</b>
-    </div>
-  );
+  if (cargando) return <CargandoMarca texto="Cargando datos…" />;
   if (totalUsuarios === 0) return <ConfiguracionInicial />;
   if (!usuario) return <Login />;
   if (!esSuper && empresaBloqueada(empresa)) return <Suspendida />;
@@ -45,6 +41,7 @@ function Rutas() {
         <Route path="/informes/general" element={<InformeGeneral />} />
         <Route path="/admin/empresas" element={<Empresas />} />
         <Route path="/admin/empresas/:id" element={<ConClave C={EmpresaDetalle} p="id" />} />
+        <Route path="/admin/usuarios" element={<Usuarios />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
