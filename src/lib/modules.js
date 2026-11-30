@@ -10,6 +10,20 @@
 //  - "alerta: true"   -> la fecha genera alertas de vencimiento.
 // =====================================================================
 
+// Tipos de ausentismo (Recursos Humanos) y su color en tablas y calendario
+export const TIPOS_AUSENCIA = [
+  "Permiso Personal", "Permiso Escolar", "Grave Calamidad Doméstica", "Incapacidad Médica", "Accidente de Trabajo",
+  "Cita Médica", "Cita Médica Hijos", "Cita Terapias", "Terapias", "Vacaciones", "No Trabajo", "No Trabajo con Justificación",
+  "Licencia de Maternidad", "Licencia de Paternidad", "Licencia de Luto", "Licencia no Remunerada", "Suspensión", "Otro",
+];
+export const COLOR_AUSENCIA = {
+  "Permiso Personal": "#FF9500", "Permiso Escolar": "#FFB340", "Grave Calamidad Doméstica": "#AF52DE",
+  "Incapacidad Médica": "#FF3B30", "Accidente de Trabajo": "#C1121F", "Cita Médica": "#007AFF", "Cita Médica Hijos": "#5AC8FA",
+  "Cita Terapias": "#30B0C7", "Terapias": "#30B0C7", "Vacaciones": "#34C759", "No Trabajo": "#7A0B0B",
+  "No Trabajo con Justificación": "#A2845E", "Licencia de Maternidad": "#FF2D55", "Licencia de Paternidad": "#5856D6",
+  "Licencia de Luto": "#3A3A3C", "Licencia no Remunerada": "#8E8E93", "Suspensión": "#1C1C1E", "Otro": "#8E8E93",
+};
+
 export const MODULOS = [
   {
     clave: "sgsst",
@@ -190,6 +204,27 @@ export const MODULOS = [
     color: "#007AFF",
     icono: "Users",
     submodulos: [
+      {
+        clave: "ausencias",
+        nombre: "Control de Ausentismo",
+        icono: "CalendarX",
+        color: "#FF3B30",
+        porTrabajador: true,
+        pantalla: "ausencias", // tiene su propia pantalla (lista, calendario y formulario)
+        campos: [
+          { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, opciones: TIPOS_AUSENCIA },
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "fechaFin", etiqueta: "Fecha de fin", tipo: "fecha", requerido: true },
+          { clave: "horaSalida", etiqueta: "Hora de salida", tipo: "hora" },
+          { clave: "horaEntrada", etiqueta: "Hora de entrada", tipo: "hora" },
+          { clave: "dias", etiqueta: "Días ausentes", tipo: "numero", metrica: true },
+          { clave: "minutos", etiqueta: "Tiempo ausente", tipo: "numero", formato: "duracion", metrica: true },
+          { clave: "acta", etiqueta: "Acta / soporte", tipo: "texto" },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Pendiente", "Aprobado"] },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoAusencia", "dias", "minutos", "estado"],
+      },
       {
         clave: "contratos",
         nombre: "Contratos",

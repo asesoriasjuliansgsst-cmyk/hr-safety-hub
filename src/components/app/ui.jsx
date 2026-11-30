@@ -248,6 +248,9 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
     case "numero":
       control = <input id={id} className="input" type="number" step="any" inputMode="decimal" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
       break;
+    case "hora":
+      control = <input id={id} className="input" type="time" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
+      break;
     case "fecha":
       control = <input id={id} className="input" type="date" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
       break;

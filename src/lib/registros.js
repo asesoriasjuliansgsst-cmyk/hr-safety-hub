@@ -1,7 +1,7 @@
 // Lógica de registros, alertas e indicadores para los informes.
 import { db } from "./db";
 import { MODULOS, getSubmodulo } from "./modules";
-import { uid, fmtFecha, fmtNum, diasHasta, enPeriodo, nombreTrabajador } from "./util";
+import { uid, fmtFecha, fmtNum, fmtHora, fmtDuracion, diasHasta, enPeriodo, nombreTrabajador } from "./util";
 
 export async function guardarRegistro({ id, empresaId, modulo, tipo, trabajadorId, datos, usuarioId }) {
   const trabajador = trabajadorId ? await db.trabajadores.get(trabajadorId) : null;
@@ -30,7 +30,8 @@ export function valorCampo(def, reg, mapas) {
   if (v === undefined || v === null || v === "") return "—";
   switch (def.tipo) {
     case "fecha": return fmtFecha(v);
-    case "numero": return fmtNum(v);
+    case "hora": return fmtHora(v);
+    case "numero": return def.formato === "duracion" ? fmtDuracion(v) : fmtNum(v);
     case "si_no": return v ? "Sí" : "No";
     case "trabajador": return nombreTrabajador(mapas.trabajadores.get(v));
     case "vehiculo": return mapas.vehiculos.get(v)?.datos?.placa || "—";

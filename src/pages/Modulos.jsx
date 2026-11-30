@@ -7,6 +7,7 @@ import { columnasDe, valorCampo, mapasDe, filasExcel } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
 import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
+import Ausentismo from "./Ausentismo";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 import { FileSpreadsheet } from "lucide-react";
 
@@ -91,6 +92,8 @@ export function Submodulo() {
   }, [registros, s, anio, mes, area, q, mapas]);
 
   if (!m || !s || !puedeVer(mod, sub)) return <Navigate to="/" replace />;
+  // Submódulos con pantalla propia
+  if (s.pantalla === "ausencias") return <Ausentismo />;
   if (!empresaId) return <SinEmpresa />;
   const cols = columnasDe(s);
 

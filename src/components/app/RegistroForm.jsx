@@ -6,8 +6,16 @@ import { guardarRegistro } from "@/lib/registros";
 import { hoyISO } from "@/lib/util";
 import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
+import { FormAusencia } from "@/pages/Ausentismo";
+
+// Algunos submódulos tienen su propio formulario
+export default function RegistroForm(props) {
+  if (props.sub?.pantalla === "ausencias") return <FormAusencia registro={props.registro} trabajadorId={props.trabajadorId} onCerrar={props.onCerrar} />;
+  return <RegistroFormGenerico {...props} />;
+}
+
 // Formulario genérico: se construye a partir de la definición del submódulo
-export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCerrar }) {
+function RegistroFormGenerico({ modulo, sub, registro, trabajadorId, onCerrar }) {
   const { empresaId, usuario, puedeEditar } = useAuth();
   const trabajadores = useTrabajadores(empresaId);
   const vehiculos = useVehiculos(empresaId);
