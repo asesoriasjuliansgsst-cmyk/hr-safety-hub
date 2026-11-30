@@ -10,19 +10,22 @@ import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGenera
 import Empresas, { EmpresaDetalle } from "@/pages/Admin";
 import Ajustes from "@/pages/Ajustes";
 import Usuarios from "@/pages/Usuarios";
+import SelectorSistema from "@/pages/SelectorSistema";
 import { CargandoMarca } from "@/components/app/ui";
 
 // Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
 const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
 
 function Rutas() {
-  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso } = useAuth();
+  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso, sistema, puedeVer } = useAuth();
 
   if (sinAcceso) return <SinAcceso />;
   if (cargando) return <CargandoMarca texto="Cargando datos…" />;
   if (totalUsuarios === 0) return <ConfiguracionInicial />;
   if (!usuario) return <Login />;
   if (!esSuper && empresaBloqueada(empresa)) return <Suspendida />;
+  // Al iniciar sesión se elige el sistema: SG-SST, Recursos Humanos o PESV
+  if (!sistema || !puedeVer(sistema)) return <SelectorSistema />;
 
   return (
     <Shell>
