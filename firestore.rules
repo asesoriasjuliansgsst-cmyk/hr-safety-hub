@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// =====================================================================
+//  REGLAS DE SEGURIDAD · SG-SST Hub
+//  Copie TODO este archivo en: Consola de Firebase → Firestore Database
+//  → pestaña "Reglas" → pegar → "Publicar".
+//
+//  - El administrador (superadmin) ve y modifica todo.
+//  - Cada usuario de empresa solo ve SU empresa.
+//  - Si la empresa está suspendida o vencida por mora, el servidor
+//    bloquea sus datos aunque alguien intente entrar por otro medio.
+//  - Solo se entregan los módulos que el administrador habilitó.
+//  - Los usuarios "lector" no pueden modificar nada.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() { return request.auth != null; }
+    function rutaPerfil() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function tienePerfil() { return autenticado() && exists(rutaPerfil()); }
+    function perfil() { return get(rutaPerfil()).data; }
+    function perfilActivo() { return tienePerfil() && perfil().get('activo', true) != false; }
+    function esAdmin() { return perfilActivo() && perfil().rol == 'superadmin'; }
+
+    function empresa(id) { return get(/databases/$(database)/documents/empresas/$(id)).data; }
+    function habilitada(e) {
+      return e.estado == 'activa'
+        && (e.get('bloquearDesdeMs', null) == null || request.time.toMillis() < e.bloquearDesdeMs);
+    }
+    function miembro(empresaId) {
+      return perfilActivo() && perfil().get('empresaId', null) == empresaId && habilitada(empresa(empresaId));
+    }
+    function editor(empresaId) { return miembro(empresaId) && perfil().rol == 'editor'; }
+    function moduloActivo(empresaId, modulo) {
+      return empresa(empresaId).permisos.modulos[modulo].activo == true;
+    }
+
+    // Marca de la consultora y datos del sistema
+    match /config/sistema {
+      allow read: if true;
+      allow create: if autenticado() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // Nombre y logo de la consultora: se muestran en la pantalla de ingreso
+    match /config/marca {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+    match /config/{clave} {
+      allow read: if autenticado();
+      allow write: if esAdmin();
+    }
+
+    // Usuarios (el primero se crea a sí mismo como administrador)
+    match /usuarios/{uid} {
+      allow read: if esAdmin() || (autenticado() && request.auth.uid == uid);
+      allow create: if esAdmin()
+        || (autenticado() && request.auth.uid == uid && request.resource.data.rol == 'superadmin'
+            && get(/databases/$(database)/documents/config/sistema).data.adminUid == uid);
+      allow update, delete: if esAdmin();
+    }
+
+    // Empresas: la empresa puede leer su ficha (para ver si está suspendida)
+    match /empresas/{id} {
+      allow read: if esAdmin() || (perfilActivo() && perfil().get('empresaId', null) == id);
+      allow write: if esAdmin();
+    }
+
+    // Pagos: solo el administrador
+    match /pagos/{id} {
+      allow read, write: if esAdmin();
+    }
+
+    match /trabajadores/{id} {
+      allow read: if esAdmin() || miembro(resource.data.empresaId);
+      allow create: if esAdmin() || editor(request.resource.data.empresaId);
+      allow update: if esAdmin()
+        || (editor(resource.data.empresaId) && request.resource.data.empresaId == resource.data.empresaId);
+      allow delete: if esAdmin() || editor(resource.data.empresaId);
+    }
+
+    match /registros/{id} {
+      allow read: if esAdmin()
+        || (miembro(resource.data.empresaId) && moduloActivo(resource.data.empresaId, resource.data.modulo));
+      allow create: if esAdmin()
+        || (editor(request.resource.data.empresaId) && moduloActivo(request.resource.data.empresaId, request.resource.data.modulo));
+      allow update: if esAdmin()
+        || (editor(resource.data.empresaId) && request.resource.data.empresaId == resource.data.empresaId
+            && moduloActivo(resource.data.empresaId, request.resource.data.modulo));
+      allow delete: if esAdmin() || editor(resource.data.empresaId);
+    }
+  }
+}

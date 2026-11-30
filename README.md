@@ -83,20 +83,43 @@ Después de abrirla una vez con internet, **funciona sin conexión**.
 
 ---
 
-## 5. Muy importante: dónde quedan los datos
+## 5. Dónde quedan los datos
 
-- Los datos se guardan **dentro de cada dispositivo** (por eso funciona sin internet).
-- **No se sincronizan solos** entre celular, iPad y computador. Para pasar datos de un equipo a otro:
-  **Ajustes → Descargar copia** en uno, y **Ajustes → Restaurar / importar copia** en el otro.
-- Por la misma razón, la suspensión y los permisos aplican **en el dispositivo donde se configuran**. Si una empresa usa la app en su propio equipo, envíele su copia (Empresas → empresa → Copia de seguridad) y restáurela allá; para controlar todo a distancia y en tiempo real se necesita la fase 2 (sincronización en la nube).
-- **Haga copias de seguridad cada semana** y guárdelas en Drive o su correo. Si borra los datos del navegador, se pierde lo que no tenga respaldado.
+La app tiene dos modos:
+
+| | Modo local (por defecto) | Modo Google Cloud |
+|---|---|---|
+| Dónde se guardan | En cada dispositivo | En Google Cloud (Firebase) y copia en cada dispositivo |
+| Varios dispositivos | Se pasan con archivos de copia | Se sincronizan solos |
+| Sin internet | Sí | Sí: los cambios se suben al volver la conexión |
+| Suspensión y permisos | Solo en el dispositivo donde se configuran | Los aplica el servidor de Google en todos los equipos |
+
+### Activar Google Cloud (una sola vez, ~15 minutos)
+
+1. Entre a <https://console.firebase.google.com> con su cuenta de Google y toque **Crear un proyecto**. Nombre sugerido: `sgsst-hub`. Puede desactivar Google Analytics.
+2. **Authentication** → **Comenzar** → pestaña **Método de acceso** → **Correo electrónico/contraseña** → **Habilitar** → Guardar.
+3. En **Authentication** → **Configuración** → **Dominios autorizados** → **Agregar dominio**: `asesoriasjuliansgsst-cmyk.github.io`
+4. **Firestore Database** → **Crear base de datos** → ubicación `southamerica-east1` (São Paulo) o `us-east1` → **Modo de producción**.
+5. En Firestore → pestaña **Reglas**: borre todo, pegue el contenido del archivo [`firestore.rules`](firestore.rules) de este repositorio y toque **Publicar**.
+6. **Configuración del proyecto** (engranaje) → **Tus apps** → ícono **`</>`** (Web) → nombre `SG-SST Hub` → **Registrar app**. Copie el bloque `firebaseConfig`.
+7. Pegue esos datos en [`src/lib/firebase-config.js`](src/lib/firebase-config.js) (o envíeselos a quien le ayuda con la app). Al publicarse, la app pasa sola a modo nube.
+8. Abra la app: le pedirá crear la cuenta de **administrador**. Después cree empresas y usuarios como siempre.
+9. Si tenía datos en modo local: antes del paso 7 descargue una **copia completa** (Ajustes). Luego, ya en la nube, use **Ajustes → Subir una copia a la nube**. Los usuarios de empresa se vuelven a crear (por seguridad no se copian).
+
+**Costos:** el plan gratuito de Firebase (Spark) alcanza para empezar: 1 GB de datos, 50.000 lecturas y 20.000 escrituras por día. Si crece mucho, Google le pedirá pasar al plan de pago por uso (Blaze).
+
+**Contraseñas en la nube:** cada persona cambia la suya en **Ajustes**. Si un usuario la olvida y se creó con un **correo real**, el administrador puede enviarle un correo de recuperación (ícono de llave). Si no, se desactiva y se crea uno nuevo.
+
+En modo local, haga **copias de seguridad cada semana** (Ajustes) y guárdelas en Drive o su correo.
 
 ---
 
 ## 6. Para quien programe (técnico)
 
 - React + Vite (JavaScript), base de datos local IndexedDB (Dexie), PWA (vite-plugin-pwa), gráficas Recharts, Excel con SheetJS.
+- Nube: Firebase Auth + Firestore (`src/lib/nube.js`). La UI trabaja siempre sobre Dexie; unos ganchos suben cada cambio a Firestore y unos listeners bajan los cambios remotos. Las reglas de `firestore.rules` aplican permisos, módulos y suspensión en el servidor.
+- Pruebas con el simulador: `VITE_FIREBASE_EMULADOR=1 npm run build` usa los emuladores de Auth (9099) y Firestore (8085).
 - Comandos: `npm install`, `npm run dev` (desarrollo en http://localhost:8080), `npm run build` (genera `dist/`).
 - Los módulos y sus campos se configuran en **`src/lib/modules.js`**: agregar un campo es añadir una línea.
 - Estructura: `src/lib` (datos, permisos, informes), `src/pages` (pantallas), `src/components/app` (componentes visuales), `src/index.css` (diseño).
-- La carpeta `src/integrations/supabase` quedó de la versión anterior y no se usa todavía; sirve como base para la sincronización en la nube.
+- La carpeta `src/integrations/supabase` quedó de la versión anterior y no se usa.

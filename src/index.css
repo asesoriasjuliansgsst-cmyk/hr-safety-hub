@@ -298,3 +298,132 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .alerta-botones button.fuerte { font-weight: 600; }
 .alerta-botones button.peligro { color: var(--rojo); font-weight: 600; }
 .alerta-botones button:hover { background: var(--relleno); }
+
+/* =====================================================================
+   IDENTIDAD CORPORATIVA
+   ===================================================================== */
+:root {
+  --acento: var(--azul);
+  --barra: #0e1a2b;
+  --barra-2: #16253b;
+  --barra-texto: rgba(255, 255, 255, 0.88);
+  --barra-tenue: rgba(255, 255, 255, 0.5);
+  --barra-hover: rgba(255, 255, 255, 0.08);
+  --barra-borde: rgba(255, 255, 255, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --barra: #0b0d12; --barra-2: #15181f; }
+}
+:root[data-theme="dark"] { --barra: #0b0d12; --barra-2: #15181f; }
+
+.principal { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.contenido { flex: 1; }
+
+/* Barra lateral institucional */
+.sidebar { background: var(--barra); color: var(--barra-texto); border-right: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.side-link { color: var(--barra-texto); }
+.side-link:hover { background: var(--barra-hover); }
+.side-link.activo { background: var(--azul); color: #fff; }
+.side-sec { color: var(--barra-tenue); font-size: 11px; letter-spacing: .06em; }
+.side-pie { border-top: 1px solid var(--barra-borde); }
+.side-marca { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; }
+.side-marca img, .side-marca-ph { width: 30px; height: 30px; border-radius: 8px; object-fit: contain; background: #fff; display: grid; place-items: center; color: var(--barra); flex-shrink: 0; }
+.side-marca-nombre { font-weight: 700; font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-marca-lema { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--barra-tenue); }
+.side-empresa { background: var(--barra-2); border: 1px solid var(--barra-borde); border-radius: 12px; padding: 12px; display: grid; gap: 10px; margin-bottom: 4px; }
+.side-empresa-nombre { font-weight: 600; font-size: 14px; color: #fff; line-height: 1.25; }
+.side-empresa-nit { font-size: 12px; color: var(--barra-tenue); }
+.side-empresa .select { background-color: rgba(255,255,255,.1); color: #fff; font-size: 14px; padding: 8px 30px 8px 10px; }
+.side-empresa .select option { color: #000; }
+
+/* Barra superior */
+.topbar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 36px; background: var(--cristal); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--separador); min-height: 56px;
+}
+.migas { font-size: 14px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.migas-emp { font-weight: 600; color: var(--texto); }
+.migas-sep { margin: 0 8px; color: var(--texto-3); }
+.topbar-der { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.estado-sinc { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; padding: 5px 10px; border-radius: 20px; background: var(--relleno); color: var(--texto-2); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.estado-sinc.verde { color: var(--verde); background: color-mix(in srgb, var(--verde) 12%, transparent); }
+.estado-sinc.naranja { color: var(--naranja); background: color-mix(in srgb, var(--naranja) 14%, transparent); }
+.estado-sinc.azul { color: var(--azul); background: color-mix(in srgb, var(--azul) 12%, transparent); }
+.estado-sinc.rojo { color: var(--rojo); background: color-mix(in srgb, var(--rojo) 12%, transparent); }
+.usuario-chip { display: flex; align-items: center; gap: 8px; }
+.usuario-ini { width: 32px; height: 32px; border-radius: 50%; background: var(--azul); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.usuario-txt { font-size: 13px; line-height: 1.2; font-weight: 600; }
+.usuario-txt .muted { font-weight: 400; font-size: 12px; }
+@media (max-width: 860px) {
+  .topbar { padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
+  .usuario-txt, .migas-sep, .migas > span:not(.migas-emp) { display: none; }
+  .estado-sinc { max-width: 150px; }
+  .contenido { padding-top: 16px; }
+}
+
+.pie-app { margin-top: 48px; padding-top: 16px; border-top: 0.5px solid var(--separador); font-size: 12px; color: var(--texto-2); text-align: center; }
+
+/* Tarjetas KPI con acento corporativo */
+.kpi { border-top: 3px solid var(--acento); }
+.titulo-grande { letter-spacing: -0.025em; }
+.h2 { border-bottom: 0.5px solid var(--separador); padding-bottom: 8px; }
+.logo-ph { background: var(--azul); }
+
+/* Pantalla de acceso corporativa */
+.acceso { display: grid; grid-template-columns: minmax(320px, 44%) 1fr; padding: 0; place-items: stretch; background: var(--fondo); }
+.acceso-marca {
+  background: linear-gradient(160deg, var(--barra) 0%, var(--barra-2) 55%, color-mix(in srgb, var(--azul) 45%, var(--barra)) 100%);
+  color: #fff; padding: 56px 48px; display: flex; flex-direction: column; gap: 10px; justify-content: center;
+}
+.acceso-marca .logo-app { margin: 0 0 18px; }
+.logo-app.grande { width: 84px; height: 84px; border-radius: 20px; }
+.acceso-marca-nombre { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.acceso-marca-lema { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.65); }
+.acceso-marca-lista { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 10px; font-size: 14px; color: rgba(255,255,255,.85); }
+.acceso-marca-lista li { padding-left: 16px; position: relative; }
+.acceso-marca-lista li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--verde); }
+.acceso-marca-pie { margin-top: auto; padding-top: 32px; font-size: 12.5px; color: rgba(255,255,255,.6); display: flex; gap: 6px; align-items: center; }
+.acceso-panel { display: grid; place-items: center; padding: 32px 20px; }
+.acceso-form { width: 100%; max-width: 400px; }
+.acceso-form h1 { text-align: left; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 8px 0 4px; }
+.acceso-form p.centro { text-align: left; color: var(--texto-2); margin: 0 0 22px; font-size: 15px; }
+.acceso-form .lista { box-shadow: var(--sombra); }
+@media (max-width: 760px) {
+  .acceso { grid-template-columns: 1fr; }
+  .acceso-marca { padding: calc(28px + env(safe-area-inset-top)) 20px 24px; }
+  .acceso-marca-lista, .acceso-marca-pie { display: none; }
+  .acceso-marca-nombre { font-size: 22px; }
+  .logo-app.grande { width: 60px; height: 60px; border-radius: 15px; }
+}
+
+.cargando { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--texto-2); background: var(--fondo); }
+.spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--relleno); border-top-color: var(--azul); animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Encabezado formal de documentos (formato controlado) */
+table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; background: var(--fondo-2); font-size: 13px; }
+.formato td { border: 1px solid var(--separador); padding: 8px 10px; vertical-align: middle; }
+.formato .f-logo { width: 140px; text-align: center; }
+.formato .f-logo img { max-height: 58px; max-width: 120px; object-fit: contain; }
+.formato .f-titulo { text-align: center; }
+.formato .f-titulo b { display: block; font-size: 16px; text-transform: uppercase; letter-spacing: .02em; }
+.formato .f-meta { width: 190px; font-size: 12px; padding: 0; }
+.formato .f-meta div { padding: 5px 10px; border-bottom: 1px solid var(--separador); }
+.formato .f-meta div:last-child { border-bottom: 0; }
+.firmas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 40px; margin-top: 56px; font-size: 12px; }
+.firmas div { border-top: 1px solid var(--texto); padding-top: 6px; }
+.pie-impresion { display: none; }
+@media print {
+  .formato td { border-color: #999; }
+  .pie-impresion { display: block; position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #555; text-align: center; border-top: 1px solid #ccc; padding-top: 4px; }
+  .principal .topbar, .pie-app { display: none !important; }
+  .kpi { border-top-width: 2px; }
+}
+
+/* Azul corporativo por defecto y barra lateral a todo lo alto */
+:root { --azul: #0a5cc2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --azul: #3d8bf0; } }
+:root[data-theme="dark"] { --azul: #3d8bf0; }
+@media (min-width: 861px) { .shell { background: linear-gradient(to right, var(--barra) 270px, var(--fondo) 270px); } }
+@media print { .shell { background: #fff; } }

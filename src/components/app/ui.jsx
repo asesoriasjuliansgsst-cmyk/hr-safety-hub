@@ -145,19 +145,34 @@ export function BotonesInforme({ onExcel }) {
   );
 }
 
-// Encabezado con logo que aparece en los informes impresos
-export function EncabezadoInforme({ empresa, titulo, detalle }) {
+// Encabezado formal (formato de documento controlado) con logo de la empresa
+export function EncabezadoInforme({ empresa, titulo, detalle, codigo = "INF-01" }) {
+  const marca = useLiveQuery(() => db.config.get("marca").then((r) => r?.valor || null), [], null);
   return (
-    <div className="informe-cab">
-      {empresa?.logo && <img src={empresa.logo} alt="Logo" />}
-      <div style={{ flex: 1 }}>
-        <div className="it">{titulo}</div>
-        <div className="is">{empresa?.nombre}{empresa?.nit ? ` · NIT ${empresa.nit}` : ""}</div>
-        {detalle && <div className="is">{detalle}</div>}
-      </div>
-      <div className="is" style={{ textAlign: "right" }}>Generado<br />{new Date().toLocaleDateString("es-CO")}</div>
-    </div>
+    <>
+      <table className="formato">
+        <tbody>
+          <tr>
+            <td className="f-logo" rowSpan={2}>{empresa?.logo ? <img src={empresa.logo} alt="Logo" /> : <b>{empresa?.nombre}</b>}</td>
+            <td className="f-titulo"><b>{titulo}</b></td>
+            <td className="f-meta" rowSpan={2}>
+              <div><b>Código:</b> {codigo}</div>
+              <div><b>Versión:</b> 01</div>
+              <div><b>Fecha:</b> {new Date().toLocaleDateString("es-CO")}</div>
+            </td>
+          </tr>
+          <tr>
+            <td className="f-titulo">{empresa?.nombre}{empresa?.nit ? ` · NIT ${empresa.nit}` : ""}{detalle && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{detalle}</div>}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="pie-impresion">{empresa?.nombre} · {titulo} · {codigo} · Generado por {marca?.nombre || "SG-SST Hub"} el {new Date().toLocaleString("es-CO")} · Documento confidencial</div>
+    </>
   );
+}
+
+export function Firmas({ roles = ["Elaboró", "Revisó", "Aprobó"] }) {
+  return <div className="firmas solo-impresion">{roles.map((r) => <div key={r}>{r}<br /><span className="muted">Nombre y cargo</span></div>)}</div>;
 }
 
 // ---------- Campos de formulario generados desde la definición ----------

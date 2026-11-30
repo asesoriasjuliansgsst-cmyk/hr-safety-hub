@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { getModulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, indicadoresSST, subsVisibles, sumar, calcularAlertas } from "@/lib/registros";
 import { enPeriodo, MESES, MESES_CORTOS, fmtNum, fmtFecha, nombreTrabajador, normalizar, exportarExcel, diasHasta } from "@/lib/util";
-import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 
 const textoPeriodo = (anio, mes) => (mes ? `${MESES[mes - 1]} de ${anio}` : `Año ${anio}`);
@@ -134,7 +134,7 @@ export function InformeModulo() {
         </div>
       </FiltroPeriodo>
 
-      <EncabezadoInforme empresa={b.empresa} titulo={`Informe ${m.nombreLargo}`} detalle={`${textoPeriodo(anio, mes)}${area ? ` · Área: ${area}` : ""}`} />
+      <EncabezadoInforme empresa={b.empresa} codigo={`INF-${m.clave.toUpperCase()}-01`} titulo={`Informe ${m.nombreLargo}`} detalle={`${textoPeriodo(anio, mes)}${area ? ` · Área: ${area}` : ""}`} />
 
       <div className="kpis">
         {subs.map((s) => {
@@ -181,6 +181,7 @@ export function InformeModulo() {
           </div>
         );
       })}
+      <Firmas />
     </>
   );
 }
@@ -274,7 +275,7 @@ export function InformeTrabajador() {
         </div>
       </FiltroPeriodo>
 
-      <EncabezadoInforme empresa={b.empresa} titulo={modo === "ejecutivo" ? "Informe ejecutivo del trabajador" : "Informe detallado del trabajador"} detalle={textoPeriodo(anio, mes)} />
+      <EncabezadoInforme empresa={b.empresa} codigo="INF-TRA-01" titulo={modo === "ejecutivo" ? "Informe ejecutivo del trabajador" : "Informe detallado del trabajador"} detalle={textoPeriodo(anio, mes)} />
 
       <div className="tarjeta" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
         <Avatar t={t} xl />
@@ -387,7 +388,7 @@ export function InformeAreas() {
           <select className="select" value={mod} onChange={(e) => setMod(e.target.value)}><option value="">Todos</option>{b.modulos.map((m) => <option key={m.clave} value={m.clave}>{m.nombre}</option>)}</select>
         </div>
       </FiltroPeriodo>
-      <EncabezadoInforme empresa={b.empresa} titulo="Informe por áreas" detalle={`${textoPeriodo(anio, mes)}${mod ? " · " + getModulo(mod).nombre : ""}`} />
+      <EncabezadoInforme empresa={b.empresa} codigo="INF-ARE-01" titulo="Informe por áreas" detalle={`${textoPeriodo(anio, mes)}${mod ? " · " + getModulo(mod).nombre : ""}`} />
       <div className="tarjeta"><GraficaBarras datos={filas} x="area" y="total" nombre="Registros" /></div>
       <div className="espacio" />
       <div className="tabla-wrap">
@@ -399,6 +400,7 @@ export function InformeAreas() {
           <tfoot><tr><td>Total</td><td className="num">{filas.reduce((s, f) => s + f.trabajadores, 0)}</td>{subs.map((s) => <td key={s.clave} className="num">{filas.reduce((x, f) => x + f[s.clave], 0)}</td>)}{conAccidentes && <td className="num">{filas.reduce((s, f) => s + f.diasIncap, 0)}</td>}{conAus && <td className="num">{filas.reduce((s, f) => s + f.diasAusencia, 0)}</td>}{conCap && <td className="num">{fmtNum(filas.reduce((s, f) => s + f.horasCap, 0))}</td>}</tr></tfoot>
         </table>
       </div>
+      <Firmas />
     </>
   );
 }
@@ -457,7 +459,7 @@ export function InformeGeneral() {
           <select className="select" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="vigentes">Solo vigentes</option><option value="todos">Incluir retirados</option></select>
         </div>
       </FiltroPeriodo>
-      <EncabezadoInforme empresa={b.empresa} titulo="Informe general de trabajadores" detalle={`${textoPeriodo(anio, mes)}${area ? ` · Área: ${area}` : ""} · ${filas.length} trabajadores`} />
+      <EncabezadoInforme empresa={b.empresa} codigo="INF-GEN-01" titulo="Informe general de trabajadores" detalle={`${textoPeriodo(anio, mes)}${area ? ` · Área: ${area}` : ""} · ${filas.length} trabajadores`} />
       <div className="tabla-wrap">
         <table className="tabla">
           <thead><tr><th>Trabajador</th><th>Cargo</th><th>Área</th>{cols.map((c) => <th key={c.k} className="num">{c.e}</th>)}{verExamen && <th>Examen</th>}</tr></thead>
@@ -472,6 +474,7 @@ export function InformeGeneral() {
         </table>
       </div>
       <p className="muted no-imprimir" style={{ fontSize: 13 }}>Toque un trabajador para abrir su informe ejecutivo.</p>
+      <Firmas />
     </>
   );
 }
