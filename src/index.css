@@ -286,3 +286,15 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 
 .mostrar-movil { display: none; }
 @media (max-width: 860px) { .mostrar-movil { display: block; } .banner.mostrar-movil { display: flex; } }
+
+/* Alerta estilo iOS */
+.alerta { width: 100%; max-width: 290px; background: var(--cristal); backdrop-filter: saturate(180%) blur(30px); -webkit-backdrop-filter: saturate(180%) blur(30px); border-radius: 14px; overflow: hidden; text-align: center; animation: aparecer .15s ease; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.alerta-cuerpo { padding: 18px 16px 16px; }
+.alerta-titulo { font-size: 17px; font-weight: 600; }
+.alerta-msg { font-size: 13px; margin-top: 4px; white-space: pre-line; }
+.alerta-botones { display: flex; border-top: 0.5px solid var(--separador); }
+.alerta-botones button { flex: 1; border: 0; background: none; color: var(--azul); font-size: 17px; padding: 11px 8px; }
+.alerta-botones button + button { border-left: 0.5px solid var(--separador); }
+.alerta-botones button.fuerte { font-weight: 600; }
+.alerta-botones button.peligro { color: var(--rojo); font-weight: 600; }
+.alerta-botones button:hover { background: var(--relleno); }

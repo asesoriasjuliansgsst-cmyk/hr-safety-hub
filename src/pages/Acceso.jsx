@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ShieldCheck, Lock, LogOut } from "lucide-react";
+import { ShieldCheck, Lock, LogOut, Upload, UserCog, ChevronLeft } from "lucide-react";
 import { useAuth, crearUsuario } from "@/lib/auth";
-import { getConfig, setConfig } from "@/lib/db";
+import { getConfig, setConfig, importarTodo } from "@/lib/db";
 import { cargarDemo } from "@/lib/demo";
 
 function useMarca() {
@@ -20,6 +20,7 @@ export function ConfiguracionInicial() {
   const [f, setF] = useState({ nombre: "", consultora: "", usuario: "admin", clave: "", clave2: "", demo: true });
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [modo, setModo] = useState(null); // null = elegir, "admin" = crear administrador
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
   async function enviar(e) {
@@ -43,11 +44,50 @@ export function ConfiguracionInicial() {
     }
   }
 
+  // Un usuario de empresa NO crea cuentas: carga el archivo que le envió el administrador
+  async function cargarArchivo(e) {
+    const archivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setError("");
+    try {
+      await importarTodo(JSON.parse(await archivo.text()));
+    } catch (err) {
+      setError(err.message || "No se pudo leer el archivo.");
+    }
+  }
+
+  if (!modo) {
+    return (
+      <div className="acceso">
+        <div className="tarjeta">
+          <LogoApp />
+          <h1>Bienvenido</h1>
+          <p className="centro">Este dispositivo aún no tiene datos. ¿Quién es usted?</p>
+          <div className="lista" style={{ boxShadow: "none", background: "var(--fondo)" }}>
+            <label className="fila" style={{ cursor: "pointer" }}>
+              <span className="icono-tile" style={{ background: "var(--verde)" }}><Upload size={16} /></span>
+              <div className="cuerpo"><div className="t1">Soy usuario de una empresa</div><div className="t2" style={{ whiteSpace: "normal" }}>Cargue el archivo que le envió su administrador y luego ingrese con su usuario.</div></div>
+              <input type="file" accept="application/json,.json" hidden onChange={cargarArchivo} />
+            </label>
+            <button className="fila" onClick={() => setModo("admin")}>
+              <span className="icono-tile" style={{ background: "var(--azul)" }}><UserCog size={16} /></span>
+              <div className="cuerpo"><div className="t1">Soy el administrador</div><div className="t2" style={{ whiteSpace: "normal" }}>Configurar este dispositivo por primera vez.</div></div>
+            </button>
+          </div>
+          {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
+          <p className="muted" style={{ fontSize: 13, textAlign: "center", marginTop: 16 }}>Solo el administrador puede crear usuarios. Si no tiene usuario, pídaselo a él.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="acceso">
       <form className="tarjeta" onSubmit={enviar}>
+        <button type="button" className="volver" onClick={() => setModo(null)}><ChevronLeft size={20} />Atrás</button>
         <LogoApp />
-        <h1>Bienvenido</h1>
+        <h1>Administrador</h1>
         <p className="centro">Cree su cuenta de administrador. Con ella controlará todas las empresas.</p>
         <div style={{ display: "grid", gap: 12 }}>
           <div className="campo"><label>Su nombre</label><input className="input" value={f.nombre} onChange={set("nombre")} required /></div>

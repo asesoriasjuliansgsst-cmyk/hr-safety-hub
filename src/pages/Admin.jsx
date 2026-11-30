@@ -11,7 +11,7 @@ import { useAuth, crearEmpresa, crearUsuario, cambiarClave } from "@/lib/auth";
 import { db, exportarTodo } from "@/lib/db";
 import { MODULOS, TIPOS_INFORME } from "@/lib/modules";
 import { leerImagen, fmtFecha, fmtDinero, diasHasta, sumarMeses, hoyISO, uid, descargar } from "@/lib/util";
-import { Chevron, Hoja, Switch, Tile, Vacio, Buscador, useAviso } from "@/components/app/ui";
+import { Chevron, Hoja, Switch, Tile, Vacio, Buscador, useAviso, useDialogo } from "@/components/app/ui";
 import { LogoEmpresa } from "@/components/app/Shell";
 
 function EstadoEmpresa({ e }) {
@@ -85,6 +85,7 @@ export function EmpresaDetalle() {
   const { id } = useParams();
   const { esSuper, elegirEmpresa, empresaId } = useAuth();
   const avisar = useAviso();
+  const dialogo = useDialogo();
   const nav = useNavigate();
   const e = useLiveQuery(() => db.empresas.get(id), [id], null);
   const usuarios = useLiveQuery(() => db.usuarios.where("empresaId").equals(id).toArray(), [id], []);
@@ -103,7 +104,7 @@ export function EmpresaDetalle() {
   const setPago = (k, v) => upd({ pago: { ...e.pago, [k]: v } });
 
   async function suspender() {
-    const motivo = window.prompt("Motivo de la suspensión (lo verá la empresa):", "Mora en el pago");
+    const motivo = await dialogo.pedirTexto({ titulo: "Suspender empresa", mensaje: "Escriba el motivo. La empresa lo verá al intentar ingresar.", valor: "Mora en el pago", boton: "Suspender", peligro: true });
     if (motivo === null) return;
     await upd({ estado: "suspendida", motivoSuspension: motivo, suspendidaEl: new Date().toISOString() });
     avisar("Empresa suspendida");
@@ -113,7 +114,7 @@ export function EmpresaDetalle() {
     avisar("Empresa reactivada");
   }
   async function eliminar() {
-    const txt = window.prompt(`Esto borrará la empresa, sus trabajadores, registros y usuarios.\nEscriba ELIMINAR para confirmar:`);
+    const txt = await dialogo.pedirTexto({ titulo: "Eliminar empresa", mensaje: "Se borrarán la empresa, sus trabajadores, registros y usuarios.\nEscriba ELIMINAR para confirmar.", placeholder: "ELIMINAR", boton: "Eliminar", peligro: true });
     if (txt !== "ELIMINAR") return;
     await db.transaction("rw", db.empresas, db.trabajadores, db.registros, db.usuarios, db.pagos, async () => {
       await db.trabajadores.where("empresaId").equals(id).delete();
@@ -164,7 +165,7 @@ export function EmpresaDetalle() {
       {pagos.length > 0 && (
         <div className="tabla-wrap" style={{ marginTop: 12 }}>
           <table className="tabla"><thead><tr><th>Fecha</th><th>Periodo</th><th className="num">Valor</th><th>Nota</th><th /></tr></thead>
-            <tbody>{pagos.map((p) => <tr key={p.id}><td>{fmtFecha(p.fecha)}</td><td>{p.periodo}</td><td className="num">{fmtDinero(p.valor)}</td><td>{p.nota}</td><td><button className="btn texto rojo peq" onClick={() => window.confirm("¿Eliminar este pago?") && db.pagos.delete(p.id)}><Trash2 size={14} /></button></td></tr>)}</tbody>
+            <tbody>{pagos.map((p) => <tr key={p.id}><td>{fmtFecha(p.fecha)}</td><td>{p.periodo}</td><td className="num">{fmtDinero(p.valor)}</td><td>{p.nota}</td><td><button className="btn texto rojo peq" onClick={async () => (await dialogo.confirmar({ titulo: "¿Eliminar este pago?", boton: "Eliminar", peligro: true })) && db.pagos.delete(p.id)}><Trash2 size={14} /></button></td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -210,7 +211,7 @@ export function EmpresaDetalle() {
             <select className="select" style={{ maxWidth: 150 }} value={u.rol} onChange={(ev) => db.usuarios.update(u.id, { rol: ev.target.value })}><option value="editor">Editor</option><option value="lector">Solo lectura</option></select>
             <Switch checked={u.activo !== false} onChange={(v) => db.usuarios.update(u.id, { activo: v })} />
             <button className="btn texto peq" onClick={() => setClaveDe(u)} title="Cambiar contraseña"><KeyRound size={16} /></button>
-            <button className="btn texto rojo peq" onClick={() => window.confirm(`¿Eliminar el usuario ${u.usuario}?`) && db.usuarios.delete(u.id)}><Trash2 size={16} /></button>
+            <button className="btn texto rojo peq" onClick={async () => (await dialogo.confirmar({ titulo: `¿Eliminar el usuario ${u.usuario}?`, mensaje: "Esa persona ya no podrá ingresar.", boton: "Eliminar", peligro: true })) && db.usuarios.delete(u.id)}><Trash2 size={16} /></button>
           </div>
         ))}
       </div>

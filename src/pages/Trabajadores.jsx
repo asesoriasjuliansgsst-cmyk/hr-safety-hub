@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { CAMPOS_TRABAJADOR, MODULOS } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe } from "@/lib/registros";
 import { normalizar, nombreTrabajador, fmtFecha, fmtNum, fmtDinero, uid, exportarExcel } from "@/lib/util";
-import { Avatar, Buscador, Chevron, Tile, Vacio, Segmentado, useTrabajadores, useVehiculos, useAreas, useAviso } from "@/components/app/ui";
+import { Avatar, Buscador, Chevron, Tile, Vacio, Segmentado, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "@/components/app/ui";
 import TrabajadorForm from "@/components/app/TrabajadorForm";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa } from "./Inicio";
@@ -132,6 +132,7 @@ export function TrabajadorDetalle() {
   const nav = useNavigate();
   const { empresaId, puedeVer, puedeEditar, puedeInforme } = useAuth();
   const avisar = useAviso();
+  const dialogo = useDialogo();
   const t = useLiveQuery(() => db.trabajadores.get(id), [id], null);
   const registros = useLiveQuery(() => db.registros.where("trabajadorId").equals(id).toArray(), [id], []);
   const trabajadores = useTrabajadores(empresaId);
@@ -145,7 +146,7 @@ export function TrabajadorDetalle() {
   if (!t || t.empresaId !== empresaId) return <Vacio texto="Trabajador no encontrado." />;
 
   async function eliminar() {
-    if (!window.confirm(`¿Eliminar a ${nombreTrabajador(t)} y todos sus registros? Esta acción no se puede deshacer.\n\nSi el trabajador se fue de la empresa, es mejor cambiar su estado a «Retirado».`)) return;
+    if (!(await dialogo.confirmar({ titulo: `¿Eliminar a ${nombreTrabajador(t)}?`, mensaje: "Se borrarán también todos sus registros y no se puede deshacer.\n\nSi el trabajador se fue de la empresa, es mejor cambiar su estado a «Retirado».", boton: "Eliminar", peligro: true }))) return;
     await db.registros.where("trabajadorId").equals(t.id).delete();
     await db.trabajadores.delete(t.id);
     avisar("Trabajador eliminado");

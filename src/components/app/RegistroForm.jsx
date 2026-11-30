@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
 import { hoyISO } from "@/lib/util";
-import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso } from "./ui";
+import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
 export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCerrar }) {
@@ -13,6 +13,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   const vehiculos = useVehiculos(empresaId);
   const areas = useAreas(empresaId);
   const avisar = useAviso();
+  const dialogo = useDialogo();
   const [datos, setDatos] = useState(() => registro?.datos ? { ...registro.datos } : { fecha: hoyISO() });
   const [tId, setTId] = useState(registro?.trabajadorId || trabajadorId || "");
   const [error, setError] = useState("");
@@ -27,7 +28,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   }
 
   async function eliminar() {
-    if (!window.confirm("¿Eliminar este registro? Esta acción no se puede deshacer.")) return;
+    if (!(await dialogo.confirmar({ titulo: "¿Eliminar este registro?", mensaje: "Esta acción no se puede deshacer.", boton: "Eliminar", peligro: true }))) return;
     await db.registros.delete(registro.id);
     avisar("Registro eliminado");
     onCerrar();

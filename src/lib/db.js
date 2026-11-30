@@ -34,7 +34,7 @@ export async function exportarTodo(empresaId = null) {
     let filas = await db.table(t).toArray();
     if (empresaId) {
       if (t === "empresas") filas = filas.filter((f) => f.id === empresaId);
-      else if (t === "config") filas = [];
+      else if (t === "config") filas = filas.filter((f) => f.clave === "marca"); // conserva su logo de marca
       else filas = filas.filter((f) => f.empresaId === empresaId);
     }
     datos[t] = filas;

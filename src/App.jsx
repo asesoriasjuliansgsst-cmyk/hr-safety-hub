@@ -1,6 +1,6 @@
 import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
-import { ToastProvider } from "@/components/app/ui";
+import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
 import { ConfiguracionInicial, Login, Suspendida } from "@/pages/Acceso";
 import Inicio from "@/pages/Inicio";
@@ -49,9 +49,11 @@ export default function App() {
   return (
     <HashRouter>
       <ToastProvider>
-        <AuthProvider>
-          <Rutas />
-        </AuthProvider>
+        <DialogoProvider>
+          <AuthProvider>
+            <Rutas />
+          </AuthProvider>
+        </DialogoProvider>
       </ToastProvider>
     </HashRouter>
   );

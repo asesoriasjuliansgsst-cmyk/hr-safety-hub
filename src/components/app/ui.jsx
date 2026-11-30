@@ -259,3 +259,38 @@ export function useAreas(empresaId) {
     return [...s].sort((a, b) => a.localeCompare(b));
   }, [trabajadores, registros]);
 }
+
+// ---------- Diálogos estilo iOS (reemplazan confirm/prompt/alert del navegador) ----------
+const DialogoCtx = createContext(null);
+export function DialogoProvider({ children }) {
+  const [d, setD] = useState(null);
+  const [texto, setTexto] = useState("");
+  const abrir = useCallback((op) => new Promise((resolve) => { setTexto(op.valor ?? ""); setD({ ...op, resolve }); }), []);
+  const api = useMemo(() => ({
+    confirmar: (op) => abrir({ tipo: "confirmar", ...op }),
+    pedirTexto: (op) => abrir({ tipo: "texto", ...op }),
+    informar: (op) => abrir({ tipo: "info", ...op }),
+  }), [abrir]);
+  const cerrar = (valor) => { d?.resolve(valor); setD(null); };
+  return (
+    <DialogoCtx.Provider value={api}>
+      {children}
+      {d && (
+        <div className="velo" style={{ alignItems: "center", padding: 20, zIndex: 80 }}>
+          <form className="alerta" role="alertdialog" aria-label={d.titulo} onSubmit={(e) => { e.preventDefault(); cerrar(d.tipo === "texto" ? texto : true); }}>
+            <div className="alerta-cuerpo">
+              <div className="alerta-titulo">{d.titulo}</div>
+              {d.mensaje && <div className="alerta-msg">{d.mensaje}</div>}
+              {d.tipo === "texto" && <input className="input" autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={d.placeholder} style={{ marginTop: 12, fontSize: 15, padding: "8px 10px" }} />}
+            </div>
+            <div className="alerta-botones">
+              {d.tipo !== "info" && <button type="button" onClick={() => cerrar(d.tipo === "texto" ? null : false)}>Cancelar</button>}
+              <button type="submit" className={d.peligro ? "peligro" : "fuerte"}>{d.boton || "Aceptar"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </DialogoCtx.Provider>
+  );
+}
+export const useDialogo = () => useContext(DialogoCtx);

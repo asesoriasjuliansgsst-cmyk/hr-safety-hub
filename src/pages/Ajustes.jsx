@@ -4,7 +4,7 @@ import { Download, Upload, ImagePlus, Smartphone, KeyRound, ShieldCheck } from "
 import { useAuth } from "@/lib/auth";
 import { exportarTodo, importarTodo, getConfig, setConfig } from "@/lib/db";
 import { descargar, hoyISO, leerImagen } from "@/lib/util";
-import { Segmentado, Tile, useAviso } from "@/components/app/ui";
+import { Segmentado, Tile, useAviso, useDialogo } from "@/components/app/ui";
 import { CambiarClave } from "./Admin";
 
 const leerTema = () => { try { return localStorage.getItem("tema") || "auto"; } catch { return "auto"; } };
@@ -19,6 +19,7 @@ if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt"
 export default function Ajustes() {
   const { usuario, esSuper, empresaId, empresa } = useAuth();
   const avisar = useAviso();
+  const dialogo = useDialogo();
   const marca = useLiveQuery(() => getConfig("marca", { nombre: "SG-SST Hub" }), [], null);
   const [tema, setTema] = useState(leerTema);
   const [clave, setClave] = useState(false);
@@ -43,18 +44,18 @@ export default function Ajustes() {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (!window.confirm("Se agregarán los datos del archivo. Si hay registros iguales, se reemplazarán por los del archivo. ¿Continuar?")) return;
+    if (!(await dialogo.confirmar({ titulo: "¿Importar esta copia?", mensaje: "Se agregarán los datos del archivo. Si hay registros iguales, se reemplazarán por los del archivo.", boton: "Importar" }))) return;
     try {
       await importarTodo(JSON.parse(await f.text()));
       avisar("Datos restaurados");
     } catch (err) {
-      window.alert(err.message || "No se pudo leer el archivo.");
+      dialogo.informar({ titulo: "No se pudo importar", mensaje: err.message || "El archivo no es válido." });
     }
   }
 
   async function instalar() {
     if (eventoInstalar) { eventoInstalar.prompt(); eventoInstalar = null; }
-    else window.alert("En iPhone/iPad: toque el botón Compartir (cuadro con flecha) en Safari y elija «Agregar a inicio».\n\nEn Android/computador: abra el menú del navegador (⋮) y elija «Instalar aplicación».");
+    else dialogo.informar({ titulo: "Instalar la app", mensaje: "iPhone / iPad: en Safari toque Compartir (cuadro con flecha) y elija «Agregar a inicio».\n\nAndroid o computador: abra el menú del navegador (⋮) y elija «Instalar aplicación».", boton: "Entendido" });
   }
 
   return (
