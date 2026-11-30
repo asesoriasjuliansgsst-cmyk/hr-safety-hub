@@ -18,17 +18,17 @@ export default defineConfig(({ mode }) => ({
     // Convierte la web en una app instalable que funciona sin internet
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "icons/apple-touch-icon.png"],
+      includeAssets: ["favicon.ico", "icons/apple-touch-icon.png", "marca/avanza-prosst.png"],
       manifest: {
-        name: "SG-SST Hub · SST, RRHH y PESV",
-        short_name: "SG-SST Hub",
+        name: "AVANZA PROSST · SG-SST, RRHH y PESV",
+        short_name: "AVANZA PROSST",
         description: "Gestión de Seguridad y Salud en el Trabajo, Recursos Humanos y Plan Estratégico de Seguridad Vial",
         lang: "es-CO",
         start_url: "./",
         scope: "./",
         display: "standalone",
-        background_color: "#f2f2f7",
-        theme_color: "#f2f2f7",
+        background_color: "#0e1a2b",
+        theme_color: "#0e1a2b",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },

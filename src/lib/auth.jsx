@@ -120,6 +120,8 @@ export async function verificarMoras() {
 }
 
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const leerSesion = () => { try { return sessionStorage.getItem("sesion"); } catch { return null; } };
+const escribirSesion = (v) => { try { v === null ? sessionStorage.removeItem("sesion") : sessionStorage.setItem("sesion", v); } catch { /* sin almacenamiento */ } };
 const escribir = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 
 const AuthCtx = createContext(null);
@@ -138,20 +140,21 @@ export function empresaBloqueada(e) {
 
 // ---------- Sesión en modo local (solo este dispositivo) ----------
 function useSesionLocal() {
-  const [usuarioId, setUsuarioId] = useState(() => leer("sesion"));
+  const [usuarioId, setUsuarioId] = useState(() => leer("sesion") || leerSesion());
   const [listo, setListo] = useState(false);
   useEffect(() => { if (!modoNube) verificarMoras().finally(() => setListo(true)); }, []);
   const totalUsuarios = useLiveQuery(() => db.usuarios.count(), [], null);
   const usuario = useLiveQuery(() => (usuarioId ? db.usuarios.get(usuarioId) : null), [usuarioId], undefined);
-  const login = useCallback(async (nombreUsuario, clave) => {
+  const login = useCallback(async (nombreUsuario, clave, recordar = true) => {
     const u = await db.usuarios.where("usuario").equals(nombreUsuario.trim().toLowerCase()).first();
     if (!u || u.hash !== (await hashClave(clave, u.sal))) throw new Error("Usuario o contraseña incorrectos.");
     if (u.activo === false) throw new Error("Este usuario está desactivado. Contacte al administrador.");
     await verificarMoras();
-    escribir("sesion", u.id);
+    // "Recordar mi sesión": si no se marca, la sesión dura solo mientras el navegador esté abierto
+    if (recordar) escribir("sesion", u.id); else escribirSesion(u.id);
     setUsuarioId(u.id);
   }, []);
-  const logout = useCallback(() => { escribir("sesion", null); setUsuarioId(null); }, []);
+  const logout = useCallback(() => { escribir("sesion", null); escribirSesion(null); setUsuarioId(null); }, []);
   return { usuario, login, logout, totalUsuarios, cargando: !listo || totalUsuarios === null || usuario === undefined, sinAcceso: false };
 }
 
@@ -183,7 +186,7 @@ function useSesionNube() {
     iniciarSincronizacion(perfil);
   }, [perfil]);
 
-  const login = useCallback((u, c) => ingresar(u, c), []);
+  const login = useCallback((u, c, recordar) => ingresar(u, c, recordar), []);
   const logout = useCallback(() => { salir(); }, []);
   const activo = perfil && perfil.activo !== false ? perfil : null;
   return {

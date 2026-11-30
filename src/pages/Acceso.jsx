@@ -1,52 +1,144 @@
+// Pantallas de acceso con la identidad de AVANZA PROSST
 import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { ShieldCheck, Lock, LogOut, Upload, UserCog, ChevronLeft, Cloud, HardDrive, UserX } from "lucide-react";
+import { Lock, LogOut, Upload, UserCog, ChevronLeft, UserX, Mail, Eye, EyeOff, ShieldCheck, UserRound, ChartColumn, KeyRound, User } from "lucide-react";
 import { useAuth, crearUsuario } from "@/lib/auth";
-import { getConfig, setConfig, importarTodo } from "@/lib/db";
+import { setConfig, importarTodo } from "@/lib/db";
 import { cargarDemo } from "@/lib/demo";
-import { modoNube, crearAdministrador } from "@/lib/nube";
+import { modoNube, crearAdministrador, enviarCorreoClave } from "@/lib/nube";
+import { useMarca, LEMA_SISTEMA, NOMBRE_SISTEMA } from "@/lib/marca";
+import { useDialogo } from "@/components/app/ui";
 
-function useMarca() {
-  return useLiveQuery(() => getConfig("marca", null), [], null);
+// Líneas tipo circuito del panel izquierdo
+function Circuito() {
+  return (
+    <svg className="login-circuito" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4">
+        <polyline points="0,70 75,70 75,110 135,110" />
+        <polyline points="20,160 20,260 65,260" />
+        <polyline points="400,45 355,45 355,140 290,140" />
+        <polyline points="400,135 345,135 345,175 300,175" />
+        <polyline points="0,280 42,280 42,330" />
+        <polyline points="400,370 320,370 320,470" />
+        <polyline points="0,470 52,470 52,520 120,520" />
+        <polyline points="210,600 210,560 260,560" />
+        <polyline points="380,500 380,560 400,560" />
+      </g>
+      <g fill="currentColor">
+        <circle cx="135" cy="110" r="4" /><circle cx="65" cy="260" r="4" /><circle cx="290" cy="140" r="4" />
+        <circle cx="300" cy="175" r="4" /><circle cx="42" cy="330" r="4" /><circle cx="320" cy="470" r="4" />
+        <circle cx="120" cy="520" r="4" /><circle cx="260" cy="560" r="4" /><circle cx="235" cy="85" r="4" />
+      </g>
+    </svg>
+  );
 }
 
-function LogoApp({ grande }) {
-  const marca = useMarca();
-  return <div className={"logo-app" + (grande ? " grande" : "")}>{marca?.logo ? <img src={marca.logo} alt="" /> : <ShieldCheck size={grande ? 44 : 38} />}</div>;
-}
-
-// Pantalla dividida: panel de marca + formulario
-function Marco({ children }) {
+// Tarjeta dividida: panel de marca (izquierda) + formulario (derecha)
+function Marco({ children, pie = true }) {
   const marca = useMarca();
   return (
-    <div className="acceso">
-      <aside className="acceso-marca">
-        <LogoApp grande />
-        <div className="acceso-marca-nombre">{marca?.nombre || "SG-SST Hub"}</div>
-        <div className="acceso-marca-lema">Sistema Integrado de Gestión</div>
-        <ul className="acceso-marca-lista">
-          <li>Seguridad y Salud en el Trabajo · Dec. 1072/2015 · Res. 0312/2019</li>
-          <li>Gestión del Talento Humano</li>
-          <li>Plan Estratégico de Seguridad Vial · Res. 40595/2022</li>
-        </ul>
-        <div className="acceso-marca-pie">
-          {modoNube ? <><Cloud size={14} />Datos protegidos en Google Cloud</> : <><HardDrive size={14} />Datos guardados en este dispositivo</>}
-        </div>
-      </aside>
-      <main className="acceso-panel">{children}</main>
+    <div className="login-fondo">
+      <div className="login-tarjeta">
+        <aside className="login-izq">
+          <Circuito />
+          <div className="login-izq-contenido">
+            <img className="login-logo-grande" src={marca.logo} alt={marca.nombre} />
+            <p className="login-lema">{LEMA_SISTEMA}</p>
+            <div className="login-rasgos">
+              <div><span><UserRound size={22} /></span>Gestión eficiente</div>
+              <div><span><ShieldCheck size={22} /></span>Datos seguros</div>
+              <div><span><ChartColumn size={22} /></span>Reportes inteligentes</div>
+            </div>
+          </div>
+        </aside>
+        <main className="login-der">
+          <img className="login-logo" src={marca.logo} alt={marca.nombre} />
+          {children}
+          {pie && <div className="login-pie"><ShieldCheck size={14} />Acceso restringido · Datos protegidos (Ley 1581/2012)</div>}
+        </main>
+      </div>
     </div>
+  );
+}
+
+function CampoIcono({ id, etiqueta, icono, tipo = "text", valor, onChange, auto, placeholder }) {
+  const [ver, setVer] = useState(false);
+  const esClave = tipo === "password";
+  return (
+    <div className="login-campo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <div className="login-input">
+        {icono}
+        <input id={id} type={esClave && !ver ? "password" : esClave ? "text" : tipo} value={valor} placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)} autoComplete={auto} autoCapitalize="none" required />
+        {esClave && (
+          <button type="button" className="login-ojo" onClick={() => setVer(!ver)} aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"}>
+            {ver ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const BotonEntrar = ({ cargando, texto, cargandoTexto }) => (
+  <button className="login-boton" disabled={cargando}>
+    {cargando && <span className="login-spinner" />}{cargando ? cargandoTexto : texto}
+  </button>
+);
+
+export function Login() {
+  const { login } = useAuth();
+  const dialogo = useDialogo();
+  const [u, setU] = useState("");
+  const [c, setC] = useState("");
+  const [recordar, setRecordar] = useState(true);
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(e) {
+    e.preventDefault();
+    setError(""); setEnviando(true);
+    try { await login(u, c, recordar); } catch (err) { setError(err.message); setEnviando(false); }
+  }
+
+  async function recuperar() {
+    if (modoNube && u.includes("@")) {
+      try {
+        await enviarCorreoClave(u);
+        dialogo.informar({ titulo: "Correo enviado", mensaje: `Si ${u} está registrado, recibirá un enlace para crear una nueva contraseña.` });
+      } catch (err) { dialogo.informar({ titulo: "No se pudo enviar", mensaje: err.message }); }
+    } else {
+      dialogo.informar({ titulo: "Recuperar contraseña", mensaje: modoNube ? "Si su usuario es un correo electrónico, escríbalo arriba y vuelva a tocar «Recuperar contraseña».\n\nSi no, pida a su administrador que le restablezca el acceso." : "Pida a su administrador que le asigne una nueva contraseña." });
+    }
+  }
+
+  return (
+    <Marco>
+      <h1 className="login-titulo">Bienvenido</h1>
+      <p className="login-sub">Inicia sesión para continuar</p>
+      <form className="login-form" onSubmit={enviar}>
+        <CampoIcono id="lg-u" etiqueta="Usuario o correo electrónico" icono={<Mail size={20} />} valor={u} onChange={setU} auto="username" placeholder="Usuario" />
+        <CampoIcono id="lg-c" etiqueta="Clave" icono={<Lock size={20} />} tipo="password" valor={c} onChange={setC} auto="current-password" placeholder="Contraseña" />
+        <div className="login-opciones">
+          <label><input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />Recordar mi sesión</label>
+          <button type="button" onClick={recuperar}>Recuperar contraseña</button>
+        </div>
+        {error && <div className="error">{error}</div>}
+        <BotonEntrar cargando={enviando} texto="Iniciar sesión" cargandoTexto="Entrando…" />
+      </form>
+    </Marco>
   );
 }
 
 // Primera vez: crear la cuenta del administrador principal
 export function ConfiguracionInicial() {
   const { login, elegirEmpresa } = useAuth();
-  const [f, setF] = useState({ nombre: "", consultora: "", usuario: "admin", clave: "", clave2: "", demo: true });
+  const [f, setF] = useState({ nombre: "", consultora: NOMBRE_SISTEMA, usuario: "admin", clave: "", clave2: "", demo: true });
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   // En la nube no hay archivos que cargar: se va directo a crear el administrador
   const [modo, setModo] = useState(modoNube ? "admin" : null);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
   async function enviar(e) {
     e.preventDefault();
@@ -57,9 +149,9 @@ export function ConfiguracionInicial() {
     try {
       if (modoNube) await crearAdministrador({ nombre: f.nombre || "Administrador", usuario: f.usuario, clave: f.clave });
       else await crearUsuario({ nombre: f.nombre || "Administrador", usuario: f.usuario, clave: f.clave, rol: "superadmin" });
-      await setConfig("marca", { nombre: f.consultora || "SG-SST Hub", logo: null });
+      await setConfig("marca", { nombre: f.consultora || NOMBRE_SISTEMA, logo: null });
       if (f.demo) elegirEmpresa((await cargarDemo()).id);
-      if (!modoNube) await login(f.usuario, f.clave);
+      if (!modoNube) await login(f.usuario, f.clave, true);
     } catch (err) {
       setError(err.message);
       setEnviando(false);
@@ -72,85 +164,45 @@ export function ConfiguracionInicial() {
     e.target.value = "";
     if (!archivo) return;
     setError("");
-    try {
-      await importarTodo(JSON.parse(await archivo.text()));
-    } catch (err) {
-      setError(err.message || "No se pudo leer el archivo.");
-    }
+    try { await importarTodo(JSON.parse(await archivo.text())); } catch (err) { setError(err.message || "No se pudo leer el archivo."); }
   }
 
   if (!modo) {
     return (
       <Marco>
-        <div className="acceso-form">
-          <h1>Bienvenido</h1>
-          <p className="centro">Este dispositivo aún no tiene datos. ¿Quién es usted?</p>
-          <div className="lista">
-            <label className="fila" style={{ cursor: "pointer" }}>
-              <span className="icono-tile" style={{ background: "var(--verde)" }}><Upload size={16} /></span>
-              <div className="cuerpo"><div className="t1">Soy usuario de una empresa</div><div className="t2" style={{ whiteSpace: "normal" }}>Cargue el archivo que le envió su administrador y luego ingrese con su usuario.</div></div>
-              <input type="file" accept="application/json,.json" hidden onChange={cargarArchivo} />
-            </label>
-            <button className="fila" onClick={() => setModo("admin")}>
-              <span className="icono-tile" style={{ background: "var(--azul)" }}><UserCog size={16} /></span>
-              <div className="cuerpo"><div className="t1">Soy el administrador</div><div className="t2" style={{ whiteSpace: "normal" }}>Configurar este dispositivo por primera vez.</div></div>
-            </button>
-          </div>
-          {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
-          <p className="muted" style={{ fontSize: 13, textAlign: "center", marginTop: 16 }}>Solo el administrador puede crear usuarios. Si no tiene usuario, pídaselo a él.</p>
+        <h1 className="login-titulo">Bienvenido</h1>
+        <p className="login-sub">Este dispositivo aún no tiene datos. ¿Quién es usted?</p>
+        <div className="lista login-elegir">
+          <label className="fila" style={{ cursor: "pointer" }}>
+            <span className="icono-tile" style={{ background: "var(--verde)" }}><Upload size={16} /></span>
+            <div className="cuerpo"><div className="t1">Soy usuario de una empresa</div><div className="t2" style={{ whiteSpace: "normal" }}>Cargue el archivo que le envió su administrador.</div></div>
+            <input type="file" accept="application/json,.json" hidden onChange={cargarArchivo} />
+          </label>
+          <button className="fila" onClick={() => setModo("admin")}>
+            <span className="icono-tile" style={{ background: "var(--azul)" }}><UserCog size={16} /></span>
+            <div className="cuerpo"><div className="t1">Soy el administrador</div><div className="t2" style={{ whiteSpace: "normal" }}>Configurar este dispositivo por primera vez.</div></div>
+          </button>
         </div>
+        {error && <div className="error">{error}</div>}
       </Marco>
     );
   }
 
   return (
     <Marco>
-      <form className="acceso-form" onSubmit={enviar}>
-        {!modoNube && <button type="button" className="volver" onClick={() => setModo(null)}><ChevronLeft size={20} />Atrás</button>}
-        <h1>Configuración inicial</h1>
-        <p className="centro">Cree la cuenta del administrador. Con ella controlará todas las empresas{modoNube ? " desde cualquier dispositivo" : ""}.</p>
-        <div style={{ display: "grid", gap: 12 }}>
-          <div className="campo"><label htmlFor="ci-nombre">Su nombre</label><input id="ci-nombre" className="input" value={f.nombre} onChange={set("nombre")} required /></div>
-          <div className="campo"><label htmlFor="ci-marca">Nombre de su consultora o marca</label><input id="ci-marca" className="input" value={f.consultora} onChange={set("consultora")} placeholder="Ej: Asesorías SST" /></div>
-          <div className="campo"><label htmlFor="ci-usuario">Usuario</label><input id="ci-usuario" className="input" value={f.usuario} onChange={set("usuario")} autoCapitalize="none" required /></div>
-          <div className="campo"><label htmlFor="ci-clave">Contraseña</label><input id="ci-clave" className="input" type="password" value={f.clave} onChange={set("clave")} required /></div>
-          <div className="campo"><label htmlFor="ci-clave2">Repita la contraseña</label><input id="ci-clave2" className="input" type="password" value={f.clave2} onChange={set("clave2")} required /></div>
-          <label className="fila-flex" style={{ fontSize: 15 }}>
-            <input type="checkbox" checked={f.demo} onChange={set("demo")} style={{ width: 20, height: 20 }} />
-            Cargar una empresa de ejemplo para practicar
-          </label>
-          {error && <div className="error">{error}</div>}
-          <button className="btn bloque" disabled={enviando}>{enviando ? "Creando…" : "Comenzar"}</button>
+      {!modoNube && <button type="button" className="volver" onClick={() => setModo(null)} style={{ alignSelf: "flex-start" }}><ChevronLeft size={20} />Atrás</button>}
+      <h1 className="login-titulo">Configuración inicial</h1>
+      <p className="login-sub">Cree la cuenta del administrador del sistema</p>
+      <form className="login-form" onSubmit={enviar}>
+        <CampoIcono id="ci-nombre" etiqueta="Su nombre" icono={<User size={20} />} valor={f.nombre} onChange={set("nombre")} auto="name" />
+        <CampoIcono id="ci-usuario" etiqueta="Usuario o correo electrónico" icono={<Mail size={20} />} valor={f.usuario} onChange={set("usuario")} auto="username" />
+        <CampoIcono id="ci-clave" etiqueta="Clave" icono={<Lock size={20} />} tipo="password" valor={f.clave} onChange={set("clave")} auto="new-password" />
+        <CampoIcono id="ci-clave2" etiqueta="Repita la clave" icono={<KeyRound size={20} />} tipo="password" valor={f.clave2} onChange={set("clave2")} auto="new-password" />
+        <div className="login-opciones">
+          <label><input type="checkbox" checked={f.demo} onChange={(e) => set("demo")(e.target.checked)} />Cargar una empresa de ejemplo para practicar</label>
         </div>
-      </form>
-    </Marco>
-  );
-}
-
-export function Login() {
-  const { login } = useAuth();
-  const [u, setU] = useState("");
-  const [c, setC] = useState("");
-  const [error, setError] = useState("");
-  const [enviando, setEnviando] = useState(false);
-
-  async function enviar(e) {
-    e.preventDefault();
-    setError(""); setEnviando(true);
-    try { await login(u, c); } catch (err) { setError(err.message); setEnviando(false); }
-  }
-
-  return (
-    <Marco>
-      <form className="acceso-form" onSubmit={enviar}>
-        <h1>Iniciar sesión</h1>
-        <p className="centro">Ingrese con el usuario que le asignó su administrador.</p>
-        <div style={{ display: "grid", gap: 12 }}>
-          <div className="campo"><label htmlFor="lg-u">Usuario</label><input id="lg-u" className="input" placeholder="Usuario" value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoComplete="username" required /></div>
-          <div className="campo"><label htmlFor="lg-c">Contraseña</label><input id="lg-c" className="input" placeholder="Contraseña" type="password" value={c} onChange={(e) => setC(e.target.value)} autoComplete="current-password" required /></div>
-          {error && <div className="error">{error}</div>}
-          <button className="btn bloque" disabled={enviando}>{enviando ? "Ingresando…" : "Iniciar sesión"}</button>
-        </div>
+        {error && <div className="error">{error}</div>}
+        <BotonEntrar cargando={enviando} texto="Comenzar" cargandoTexto="Creando…" />
       </form>
     </Marco>
   );
@@ -161,16 +213,14 @@ export function Suspendida() {
   const marca = useMarca();
   return (
     <Marco>
-      <div className="acceso-form" style={{ textAlign: "center" }}>
-        <div className="logo-app" style={{ background: "var(--rojo)", boxShadow: "none" }}><Lock size={36} /></div>
-        <h1>Cuenta suspendida</h1>
-        <p className="centro">
-          El acceso de <b>{empresa?.nombre}</b> está suspendido temporalmente
-          {empresa?.motivoSuspension ? <> por: <b>{empresa.motivoSuspension}</b></> : " por mora en el pago"}.
-          <br /><br />Comuníquese con {marca?.nombre || "su administrador"} para reactivar el servicio.
-        </p>
-        <button className="btn gris bloque" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
-      </div>
+      <div className="login-estado" style={{ background: "var(--rojo)" }}><Lock size={30} /></div>
+      <h1 className="login-titulo">Cuenta suspendida</h1>
+      <p className="login-sub">
+        El acceso de <b>{empresa?.nombre}</b> está suspendido temporalmente
+        {empresa?.motivoSuspension ? <> por: <b>{empresa.motivoSuspension}</b></> : " por mora en el pago"}.
+        Comuníquese con {marca.nombre} para reactivar el servicio.
+      </p>
+      <button className="login-boton gris" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
     </Marco>
   );
 }
@@ -179,12 +229,10 @@ export function SinAcceso() {
   const { logout } = useAuth();
   return (
     <Marco>
-      <div className="acceso-form" style={{ textAlign: "center" }}>
-        <div className="logo-app" style={{ background: "var(--naranja)", boxShadow: "none" }}><UserX size={36} /></div>
-        <h1>Usuario sin acceso</h1>
-        <p className="centro">Su usuario fue desactivado o aún no tiene una empresa asignada. Comuníquese con su administrador.</p>
-        <button className="btn gris bloque" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
-      </div>
+      <div className="login-estado" style={{ background: "var(--naranja)" }}><UserX size={30} /></div>
+      <h1 className="login-titulo">Usuario sin acceso</h1>
+      <p className="login-sub">Su usuario fue desactivado o aún no tiene una empresa asignada. Comuníquese con su administrador.</p>
+      <button className="login-boton gris" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
     </Marco>
   );
 }

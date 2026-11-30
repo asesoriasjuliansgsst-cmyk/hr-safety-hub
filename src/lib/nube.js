@@ -12,6 +12,7 @@ import Dexie from "dexie";
 import { initializeApp, deleteApp } from "firebase/app";
 import {
   initializeAuth, getAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence,
+  browserSessionPersistence, setPersistence,
   signInWithEmailAndPassword, connectAuthEmulator, createUserWithEmailAndPassword, signOut, onAuthStateChanged,
   updatePassword, sendPasswordResetEmail,
 } from "firebase/auth";
@@ -73,8 +74,12 @@ export const traducirError = (e) => new Error(mensajesError[e?.code] || e?.messa
 // ---------------- Sesión ----------------
 export const escucharSesion = (fn) => onAuthStateChanged(auth, fn);
 
-export async function ingresar(usuario, clave) {
-  try { await signInWithEmailAndPassword(auth, correoDe(usuario), clave); } catch (e) { throw traducirError(e); }
+export async function ingresar(usuario, clave, recordar = true) {
+  try {
+    // "Recordar mi sesión": si no se marca, la sesión se cierra al cerrar el navegador
+    await setPersistence(auth, recordar ? indexedDBLocalPersistence : browserSessionPersistence).catch(() => {});
+    await signInWithEmailAndPassword(auth, correoDe(usuario), clave);
+  } catch (e) { throw traducirError(e); }
 }
 
 export async function salir() {

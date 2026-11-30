@@ -2,6 +2,10 @@ import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
 import { aplicarTema } from "./pages/Ajustes.jsx";
+import "@fontsource/jost/400.css";
+import "@fontsource/jost/500.css";
+import "@fontsource/jost/600.css";
+import "@fontsource/jost/700.css";
 import "./index.css";
 
 // Tema guardado (automático / claro / oscuro)

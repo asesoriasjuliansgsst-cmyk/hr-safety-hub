@@ -3,7 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth, empresaBloqueada } from "@/lib/auth";
-import { db, getConfig } from "@/lib/db";
+import { db } from "@/lib/db";
+import { useMarca } from "@/lib/marca";
 import { MODULOS, getModulo } from "@/lib/modules";
 import { modoNube } from "@/lib/nube";
 import { Tile } from "./ui";
@@ -69,7 +70,7 @@ function Indicador({ enLinea }) {
 export default function Shell({ children }) {
   const { usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, logout } = useAuth();
   const empresas = useLiveQuery(() => (esSuper ? db.empresas.orderBy("nombre").toArray() : []), [esSuper], []);
-  const marca = useLiveQuery(() => getConfig("marca", null), [], null);
+  const marca = useMarca();
   const enLinea = useEnLinea();
   const loc = useLocation();
   const migas = useMigas();
@@ -93,13 +94,7 @@ export default function Shell({ children }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="side-marca">
-          {marca?.logo ? <img src={marca.logo} alt="" /> : <span className="side-marca-ph"><Building2 size={16} /></span>}
-          <div style={{ minWidth: 0 }}>
-            <div className="side-marca-nombre">{marca?.nombre || "SG-SST Hub"}</div>
-            <div className="side-marca-lema">Sistema Integrado de Gestión</div>
-          </div>
-        </div>
+        <div className="side-logo"><img src={marca.logo} alt={marca.nombre} /></div>
 
         <div className="side-empresa">
           <div className="fila-flex" style={{ flexWrap: "nowrap" }}>
@@ -134,13 +129,14 @@ export default function Shell({ children }) {
           <button className="side-link" style={{ border: 0, background: "none", width: "100%" }} onClick={logout}>
             <Tile color="#FF3B30"><LogOut size={16} /></Tile>Cerrar sesión
           </button>
+          <div className="side-copy">© {marca.nombre} · Datos protegidos (Ley 1581/2012)</div>
         </div>
       </aside>
 
       <div className="principal">
         <header className="topbar no-imprimir">
           <div className="migas">
-            <span className="migas-emp">{empresa?.nombre || marca?.nombre || "SG-SST Hub"}</span>
+            <span className="migas-emp">{empresa?.nombre || marca.nombre}</span>
             {migas.filter(Boolean).map((m) => <span key={m}><span className="migas-sep">/</span>{m}</span>)}
           </div>
           <div className="topbar-der">
@@ -156,7 +152,7 @@ export default function Shell({ children }) {
           {esSuper && <div className="no-imprimir mostrar-movil" style={{ marginBottom: 12 }}>{selector}</div>}
           {children}
           <footer className="pie-app no-imprimir">
-            © {new Date().getFullYear()} {marca?.nombre || "SG-SST Hub"} · Sistema Integrado de Gestión SST · RRHH · PESV
+            © {new Date().getFullYear()} {marca.nombre} · Asesorías y Consultorías · Datos protegidos (Ley 1581/2012)
           </footer>
         </main>
       </div>
