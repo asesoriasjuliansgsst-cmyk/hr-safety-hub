@@ -1,0 +1,102 @@
+import { useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Download, Upload, ImagePlus, Smartphone, KeyRound, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { exportarTodo, importarTodo, getConfig, setConfig } from "@/lib/db";
+import { descargar, hoyISO, leerImagen } from "@/lib/util";
+import { Segmentado, Tile, useAviso } from "@/components/app/ui";
+import { CambiarClave } from "./Admin";
+
+const leerTema = () => { try { return localStorage.getItem("tema") || "auto"; } catch { return "auto"; } };
+export function aplicarTema(t) {
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+}
+
+let eventoInstalar = null;
+if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); eventoInstalar = e; });
+
+export default function Ajustes() {
+  const { usuario, esSuper, empresaId, empresa } = useAuth();
+  const avisar = useAviso();
+  const marca = useLiveQuery(() => getConfig("marca", { nombre: "SG-SST Hub" }), [], null);
+  const [tema, setTema] = useState(leerTema);
+  const [clave, setClave] = useState(false);
+  const [persistente, setPersistente] = useState(null);
+
+  useEffect(() => { navigator.storage?.persisted?.().then(setPersistente).catch(() => {}); }, []);
+
+  function cambiarTema(t) {
+    setTema(t);
+    try { localStorage.setItem("tema", t); } catch { /* sin almacenamiento */ }
+    aplicarTema(t);
+  }
+
+  async function exportar(soloEmpresa) {
+    const json = await exportarTodo(soloEmpresa ? empresaId : null);
+    const nombre = soloEmpresa ? (empresa?.nombre || "empresa").replace(/\W+/g, "_") : "completa";
+    descargar(`copia_${nombre}_${hoyISO()}.json`, JSON.stringify(json));
+    avisar("Copia descargada");
+  }
+
+  async function importar(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!window.confirm("Se agregarán los datos del archivo. Si hay registros iguales, se reemplazarán por los del archivo. ¿Continuar?")) return;
+    try {
+      await importarTodo(JSON.parse(await f.text()));
+      avisar("Datos restaurados");
+    } catch (err) {
+      window.alert(err.message || "No se pudo leer el archivo.");
+    }
+  }
+
+  async function instalar() {
+    if (eventoInstalar) { eventoInstalar.prompt(); eventoInstalar = null; }
+    else window.alert("En iPhone/iPad: toque el botón Compartir (cuadro con flecha) en Safari y elija «Agregar a inicio».\n\nEn Android/computador: abra el menú del navegador (⋮) y elija «Instalar aplicación».");
+  }
+
+  return (
+    <>
+      <h1 className="titulo-grande">Ajustes</h1>
+      <p className="subtitulo">{usuario?.nombre} · {usuario?.usuario}</p>
+
+      <div className="h-seccion">Cuenta</div>
+      <div className="lista">
+        <button className="fila" onClick={() => setClave(true)}><Tile color="#8E8E93"><KeyRound size={16} /></Tile><div className="cuerpo">Cambiar mi contraseña</div></button>
+        <button className="fila" onClick={instalar}><Tile color="#007AFF"><Smartphone size={16} /></Tile><div className="cuerpo"><div className="t1">Instalar la app en este dispositivo</div><div className="t2">Funciona sin internet una vez instalada</div></div></button>
+      </div>
+
+      <div className="h-seccion">Apariencia</div>
+      <div className="lista sin-icono"><div className="fila"><div className="cuerpo">Tema</div>
+        <Segmentado valor={tema} onChange={cambiarTema} opciones={[{ valor: "auto", etiqueta: "Automático" }, { valor: "light", etiqueta: "Claro" }, { valor: "dark", etiqueta: "Oscuro" }]} />
+      </div></div>
+
+      {esSuper && marca && (
+        <>
+          <div className="h-seccion">Su marca (pantalla de ingreso)</div>
+          <div className="lista sin-icono">
+            <div className="fila"><div className="cuerpo">Nombre</div><input className="input" style={{ maxWidth: 260 }} defaultValue={marca.nombre} onBlur={(e) => setConfig("marca", { ...marca, nombre: e.target.value })} /></div>
+            <div className="fila"><div className="cuerpo">Logo</div>
+              {marca.logo && <img src={marca.logo} alt="" style={{ height: 36, borderRadius: 8 }} />}
+              <label className="btn gris peq"><ImagePlus size={15} />Subir<input type="file" accept="image/*" hidden onChange={async (e) => e.target.files[0] && setConfig("marca", { ...marca, logo: await leerImagen(e.target.files[0]) })} /></label>
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className="h-seccion">Copias de seguridad</div>
+      <div className="banner azul"><ShieldCheck size={18} />Sus datos se guardan en este dispositivo. Descargue una copia con frecuencia (por ejemplo cada semana) y guárdela en Drive o en su correo.</div>
+      <div className="lista">
+        {empresaId && <button className="fila" onClick={() => exportar(true)}><Tile color="#34C759"><Download size={16} /></Tile><div className="cuerpo"><div className="t1">Descargar copia de {empresa?.nombre}</div><div className="t2">Solo los datos de esta empresa</div></div></button>}
+        {esSuper && <button className="fila" onClick={() => exportar(false)}><Tile color="#34C759"><Download size={16} /></Tile><div className="cuerpo"><div className="t1">Descargar copia completa</div><div className="t2">Todas las empresas, usuarios y registros</div></div></button>}
+        {esSuper && <label className="fila" style={{ cursor: "pointer" }}><Tile color="#FF9500"><Upload size={16} /></Tile><div className="cuerpo"><div className="t1">Restaurar / importar copia</div><div className="t2">Pasar datos desde otro dispositivo</div></div><input type="file" accept="application/json,.json" hidden onChange={importar} /></label>}
+      </div>
+      {persistente === false && <p className="muted" style={{ fontSize: 13 }}>Consejo: instale la app para que el navegador no borre los datos cuando falte espacio.</p>}
+
+      <p className="muted" style={{ fontSize: 12, textAlign: "center", marginTop: 30 }}>SG-SST Hub · versión 1.0 · funciona sin internet</p>
+      {clave && <CambiarClave usuario={usuario} onCerrar={() => setClave(false)} />}
+    </>
+  );
+}

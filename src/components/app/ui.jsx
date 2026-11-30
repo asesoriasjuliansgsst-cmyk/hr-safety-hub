@@ -1,0 +1,261 @@
+// Componentes visuales reutilizables con estilo Apple.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
+  Wrench, Users, FilePenLine, TreePalm, Clock, Star, Gavel, Shirt, CarFront, Car, ClipboardList, OctagonAlert,
+  X, ChevronRight, Search, Printer, FileSpreadsheet, CheckCircle2, Inbox,
+} from "lucide-react";
+import { db } from "@/lib/db";
+import { MESES, normalizar, nombreTrabajador, iniciales } from "@/lib/util";
+
+const ICONOS = {
+  ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
+  Wrench, Users, FilePenLine, TreePalm, Clock, Star, Gavel, Shirt, CarFront, Car, ClipboardList, OctagonAlert,
+};
+
+export function Icono({ nombre, size = 18, ...p }) {
+  const C = ICONOS[nombre] || Inbox;
+  return <C size={size} {...p} />;
+}
+
+export function Tile({ icono, color, grande = false, children }) {
+  return (
+    <span className={"icono-tile" + (grande ? " grande" : "")} style={{ background: color }}>
+      {children || <Icono nombre={icono} size={grande ? 28 : 17} strokeWidth={2.2} />}
+    </span>
+  );
+}
+
+export const Chevron = () => <ChevronRight size={18} className="chevron" />;
+
+export function Hoja({ titulo, onCerrar, children, acciones }) {
+  useEffect(() => {
+    const f = (e) => e.key === "Escape" && onCerrar();
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [onCerrar]);
+  return (
+    <div className="velo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+      <div className="hoja" role="dialog" aria-label={titulo}>
+        <div className="hoja-cab">
+          <button className="btn texto" onClick={onCerrar}>Cancelar</button>
+          <h3>{titulo}</h3>
+          <div>{acciones || <button className="btn texto" onClick={onCerrar} aria-label="Cerrar"><X size={18} /></button>}</div>
+        </div>
+        <div className="hoja-cuerpo">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Switch({ checked, onChange, disabled }) {
+  return (
+    <label className="switch">
+      <input type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span />
+    </label>
+  );
+}
+
+export function Segmentado({ opciones, valor, onChange }) {
+  return (
+    <div className="segmentado">
+      {opciones.map((o) => (
+        <button key={o.valor} type="button" className={valor === o.valor ? "activo" : ""} onClick={() => onChange(o.valor)}>{o.etiqueta}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Kpi({ etiqueta, valor, pie, color, icono }) {
+  return (
+    <div className="kpi">
+      <div className="k-et">{icono && <Icono nombre={icono} size={15} color={color} />}{etiqueta}</div>
+      <div className="k-val" style={color ? { color } : undefined}>{valor}</div>
+      {pie && <div className="k-pie">{pie}</div>}
+    </div>
+  );
+}
+
+export function Vacio({ texto, children }) {
+  return <div className="vacio"><Inbox size={40} /><div>{texto}</div>{children}</div>;
+}
+
+export function Avatar({ t, xl }) {
+  if (t?.foto) return <img src={t.foto} alt="" className={"avatar" + (xl ? " xl" : "")} />;
+  return <span className={"avatar" + (xl ? " xl" : "")}>{iniciales(t)}</span>;
+}
+
+export function Buscador({ valor, onChange, placeholder = "Buscar" }) {
+  return (
+    <div className="buscador">
+      <Search size={16} />
+      <input className="input" type="search" value={valor} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+// ---------- Avisos (toast) ----------
+const ToastCtx = createContext(() => {});
+export function ToastProvider({ children }) {
+  const [msg, setMsg] = useState(null);
+  const avisar = useCallback((m) => { setMsg(m); setTimeout(() => setMsg(null), 2600); }, []);
+  return (
+    <ToastCtx.Provider value={avisar}>
+      {children}
+      {msg && <div className="toast" role="status"><CheckCircle2 size={18} color="var(--verde)" />{msg}</div>}
+    </ToastCtx.Provider>
+  );
+}
+export const useAviso = () => useContext(ToastCtx);
+
+// ---------- Filtro de periodo (año / mes) ----------
+export function aniosDisponibles() {
+  const a = new Date().getFullYear();
+  return [a + 1, a, a - 1, a - 2, a - 3, a - 4];
+}
+export function FiltroPeriodo({ anio, mes, onAnio, onMes, children }) {
+  return (
+    <div className="filtros no-imprimir">
+      <div className="campo">
+        <label>Año</label>
+        <select className="select" value={anio} onChange={(e) => onAnio(Number(e.target.value))}>
+          {aniosDisponibles().map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+      </div>
+      <div className="campo">
+        <label>Mes</label>
+        <select className="select" value={mes} onChange={(e) => onMes(Number(e.target.value))}>
+          <option value={0}>Todo el año</option>
+          {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+        </select>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function BotonesInforme({ onExcel }) {
+  return (
+    <div className="acciones no-imprimir">
+      <button className="btn gris" onClick={() => window.print()}><Printer size={16} />Imprimir / PDF</button>
+      {onExcel && <button className="btn gris" onClick={onExcel}><FileSpreadsheet size={16} />Excel</button>}
+    </div>
+  );
+}
+
+// Encabezado con logo que aparece en los informes impresos
+export function EncabezadoInforme({ empresa, titulo, detalle }) {
+  return (
+    <div className="informe-cab">
+      {empresa?.logo && <img src={empresa.logo} alt="Logo" />}
+      <div style={{ flex: 1 }}>
+        <div className="it">{titulo}</div>
+        <div className="is">{empresa?.nombre}{empresa?.nit ? ` · NIT ${empresa.nit}` : ""}</div>
+        {detalle && <div className="is">{detalle}</div>}
+      </div>
+      <div className="is" style={{ textAlign: "right" }}>Generado<br />{new Date().toLocaleDateString("es-CO")}</div>
+    </div>
+  );
+}
+
+// ---------- Campos de formulario generados desde la definición ----------
+export function useTrabajadores(empresaId) {
+  return useLiveQuery(() => (empresaId ? db.trabajadores.where("empresaId").equals(empresaId).toArray() : []), [empresaId], []);
+}
+export function useVehiculos(empresaId) {
+  return useLiveQuery(
+    () => (empresaId ? db.registros.where("[empresaId+tipo]").equals([empresaId, "vehiculos"]).toArray() : []),
+    [empresaId], [],
+  );
+}
+
+export function SelectorTrabajador({ valor, onChange, trabajadores, requerido, soloActivos = false }) {
+  const [q, setQ] = useState("");
+  const lista = useMemo(() => {
+    const n = normalizar(q);
+    return trabajadores
+      .filter((t) => !soloActivos || t.estado !== "Retirado" || t.id === valor)
+      .filter((t) => !n || normalizar(`${nombreTrabajador(t)} ${t.documento} ${t.cargo} ${t.area}`).includes(n))
+      .sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b)));
+  }, [q, trabajadores, valor, soloActivos]);
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      {trabajadores.length > 8 && <input className="input" placeholder="Filtrar por nombre o documento…" value={q} onChange={(e) => setQ(e.target.value)} />}
+      <select className="select" value={valor || ""} required={requerido} onChange={(e) => onChange(e.target.value)}>
+        <option value="">— Seleccione —</option>
+        {lista.map((t) => <option key={t.id} value={t.id}>{nombreTrabajador(t)} · {t.documento}</option>)}
+      </select>
+    </div>
+  );
+}
+
+export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos = [], areas = [] }) {
+  const id = "c_" + def.clave;
+  let control;
+  switch (def.tipo) {
+    case "lista":
+      control = (
+        <select id={id} className="select" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)}>
+          <option value="">— Seleccione —</option>
+          {def.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      );
+      break;
+    case "si_no":
+      control = (
+        <div className="fila-flex" style={{ minHeight: 44 }}>
+          <Switch checked={!!valor} onChange={onChange} /> <span className="muted">{valor ? "Sí" : "No"}</span>
+        </div>
+      );
+      break;
+    case "trabajador":
+      control = <SelectorTrabajador valor={valor} onChange={onChange} trabajadores={trabajadores} requerido={def.requerido} />;
+      break;
+    case "vehiculo":
+      control = (
+        <select id={id} className="select" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)}>
+          <option value="">— Seleccione —</option>
+          {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.datos?.placa} {v.datos?.marca ? `· ${v.datos.marca}` : ""}</option>)}
+        </select>
+      );
+      break;
+    case "area":
+      control = (
+        <>
+          <input id={id} className="input" list={id + "_l"} value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />
+          <datalist id={id + "_l"}>{areas.map((a) => <option key={a} value={a} />)}</datalist>
+        </>
+      );
+      break;
+    case "numero":
+      control = <input id={id} className="input" type="number" step="any" inputMode="decimal" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
+      break;
+    case "fecha":
+      control = <input id={id} className="input" type="date" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
+      break;
+    default:
+      control = def.largo
+        ? <textarea id={id} className="textarea" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />
+        : <input id={id} className="input" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
+  }
+  return (
+    <div className={"campo" + (def.largo || def.tipo === "trabajador" ? " ancho" : "")}>
+      <label htmlFor={id}>{def.etiqueta}{def.requerido ? " *" : ""}</label>
+      {control}
+    </div>
+  );
+}
+
+// Áreas existentes en la empresa (para sugerencias y filtros)
+export function useAreas(empresaId) {
+  const trabajadores = useTrabajadores(empresaId);
+  const registros = useLiveQuery(() => (empresaId ? db.registros.where("empresaId").equals(empresaId).toArray() : []), [empresaId], []);
+  return useMemo(() => {
+    const s = new Set();
+    trabajadores.forEach((t) => t.area && s.add(t.area.trim()));
+    registros.forEach((r) => r.area && s.add(r.area.trim()));
+    return [...s].sort((a, b) => a.localeCompare(b));
+  }, [trabajadores, registros]);
+}
