@@ -7,6 +7,7 @@ import {
   X, ChevronRight, Search, Printer, FileSpreadsheet, CheckCircle2, Inbox,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { useMarca } from "@/lib/marca";
 import { MESES, normalizar, nombreTrabajador, iniciales } from "@/lib/util";
 
 const ICONOS = {
@@ -147,7 +148,7 @@ export function BotonesInforme({ onExcel }) {
 
 // Encabezado formal (formato de documento controlado) con logo de la empresa
 export function EncabezadoInforme({ empresa, titulo, detalle, codigo = "INF-01" }) {
-  const marca = useLiveQuery(() => db.config.get("marca").then((r) => r?.valor || null), [], null);
+  const marca = useMarca();
   return (
     <>
       <table className="formato">
@@ -166,7 +167,7 @@ export function EncabezadoInforme({ empresa, titulo, detalle, codigo = "INF-01" 
           </tr>
         </tbody>
       </table>
-      <div className="pie-impresion">{empresa?.nombre} · {titulo} · {codigo} · Generado por {marca?.nombre || "SG-SST Hub"} el {new Date().toLocaleString("es-CO")} · Documento confidencial</div>
+      <div className="pie-impresion">{empresa?.nombre} · {titulo} · {codigo} · Generado con el software de {marca.nombre} el {new Date().toLocaleString("es-CO")} · Documento confidencial</div>
     </>
   );
 }

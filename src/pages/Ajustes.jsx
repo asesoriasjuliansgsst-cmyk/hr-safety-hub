@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Download, Upload, ImagePlus, Smartphone, KeyRound, ShieldCheck, Cloud, HardDrive } from "lucide-react";
 import { modoNube } from "@/lib/nube";
+import { useMarca, NOMBRE_SISTEMA } from "@/lib/marca";
 import { useAuth } from "@/lib/auth";
 import { exportarTodo, importarTodo, getConfig, setConfig } from "@/lib/db";
 import { descargar, hoyISO, leerImagen } from "@/lib/util";
@@ -21,7 +22,8 @@ export default function Ajustes() {
   const { usuario, esSuper, empresaId, empresa } = useAuth();
   const avisar = useAviso();
   const dialogo = useDialogo();
-  const marca = useLiveQuery(() => getConfig("marca", { nombre: "SG-SST Hub" }), [], null);
+  const marca = useLiveQuery(() => getConfig("marca", { nombre: NOMBRE_SISTEMA }), [], null);
+  const marcaVista = useMarca();
   const [tema, setTema] = useState(leerTema);
   const [clave, setClave] = useState(false);
   const [persistente, setPersistente] = useState(null);
@@ -80,12 +82,13 @@ export default function Ajustes() {
 
       {esSuper && marca && (
         <>
-          <div className="h-seccion">Su marca (pantalla de ingreso)</div>
+          <div className="h-seccion">Marca del sistema (ingreso, menú e informes)</div>
           <div className="lista sin-icono">
             <div className="fila"><div className="cuerpo">Nombre</div><input className="input" style={{ maxWidth: 260 }} defaultValue={marca.nombre} onBlur={(e) => setConfig("marca", { ...marca, nombre: e.target.value })} /></div>
             <div className="fila"><div className="cuerpo">Logo</div>
-              {marca.logo && <img src={marca.logo} alt="" style={{ height: 36, borderRadius: 8 }} />}
-              <label className="btn gris peq"><ImagePlus size={15} />Subir<input type="file" accept="image/*" hidden onChange={async (e) => e.target.files[0] && setConfig("marca", { ...marca, logo: await leerImagen(e.target.files[0]) })} /></label>
+              <img src={marcaVista.logo} alt="" style={{ height: 40, background: "#0e1a2b", padding: 4, borderRadius: 8 }} />
+              {marca.logo && <button className="btn texto peq" onClick={() => setConfig("marca", { ...marca, logo: null })}>Usar logo AVANZA PROSST</button>}
+              <label className="btn gris peq"><ImagePlus size={15} />Cambiar<input type="file" accept="image/*" hidden onChange={async (e) => e.target.files[0] && setConfig("marca", { ...marca, logo: await leerImagen(e.target.files[0]) })} /></label>
             </div>
           </div>
         </>
