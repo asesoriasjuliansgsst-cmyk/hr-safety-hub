@@ -5,11 +5,11 @@ import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
-import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import Ausentismo from "./Ausentismo";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, FileChartColumn } from "lucide-react";
 
 // Lista de sistemas (vista móvil)
 export function ListaModulos() {
@@ -18,13 +18,9 @@ export function ListaModulos() {
     <>
       <h1 className="titulo-grande">Módulos</h1>
       <p className="subtitulo">Sistemas habilitados para su empresa</p>
-      <div className="lista">
+      <div className="mod-grilla">
         {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
-          <Link key={m.clave} to={`/m/${m.clave}`} className="fila">
-            <Tile icono={m.icono} color={m.color} />
-            <div className="cuerpo"><div className="t1">{m.nombre}</div><div className="t2">{m.nombreLargo}</div></div>
-            <Chevron />
-          </Link>
+          <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.clave === "rrhh" ? "Recursos Humanos" : m.nombre} desc={m.nombreLargo} />
         ))}
       </div>
     </>
@@ -42,23 +38,23 @@ export function Modulo() {
 
   return (
     <>
-      <div className="fila-flex" style={{ marginBottom: 6 }}><Tile icono={m.icono} color={m.color} grande /></div>
-      <h1 className="titulo-grande">{m.nombre}</h1>
-      <p className="subtitulo">{m.nombreLargo}<br /><span style={{ fontSize: 13 }}>{m.norma}</span></p>
-      <div className="lista">
+      <div className="mod-hero" style={{ "--c": m.color }}>
+        <span className="mod-tile-icono" style={{ "--c": m.color }}><Icono nombre={m.icono} size={38} strokeWidth={2.1} /></span>
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <h1>{m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}</h1>
+          <p>{m.nombreLargo}<br /><span style={{ fontSize: 12.5, opacity: .8 }}>{m.norma}</span></p>
+        </div>
+      </div>
+      <div className="mod-grilla">
         {m.submodulos.filter((s) => puedeVer(mod, s.clave)).map((s) => {
           const regs = registros.filter((r) => r.tipo === s.clave);
           return (
-            <Link key={s.clave} to={`/m/${mod}/${s.clave}`} className="fila">
-              <Tile icono={s.icono} color={s.color} />
-              <div className="cuerpo"><div className="t1">{s.nombre}</div><div className="t2">{regs.filter((r) => enPeriodo(r.fecha, anio)).length} en {anio}</div></div>
-              <span className="valor">{regs.length}</span>
-              <Chevron />
-            </Link>
+            <ModTile key={s.clave} to={`/m/${mod}/${s.clave}`} icono={s.icono} color={s.color} titulo={s.nombre}
+              dato={regs.filter((r) => enPeriodo(r.fecha, anio)).length} datoPie={`registros en ${anio}`} />
           );
         })}
+        <ModTile to={`/informes/modulo?m=${mod}`} icono={<FileChartColumn size={30} />} color="#FF2D55" titulo={`Informe de ${m.nombre}`} desc="Indicadores, gráficas, PDF y Excel" />
       </div>
-      <div style={{ marginTop: 16 }}><Link className="btn gris" to={`/informes/modulo?m=${mod}`}>Ver informe de {m.nombre}</Link></div>
     </>
   );
 }
