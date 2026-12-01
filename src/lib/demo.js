@@ -54,45 +54,9 @@ export async function cargarDemo() {
   for (const t of activos) {
     add("sgsst", "examenes", t, { fecha: fechaEn(anio, 1 + (t.documento.length % 3), 15), tipoExamen: "Periódico", concepto: Math.random() < 0.85 ? "Apto" : "Apto con restricciones", ips: "IPS Salud Ocupacional", proximoExamen: fechaEn(anio + (Math.random() < 0.8 ? 1 : 0), Math.min(12, mesActual), 15) });
     add("sgsst", "epp", t, { fecha: fechaEn(anio, 2, 1), elemento: azar(["Casco", "Botas de seguridad", "Guantes", "Gafas"]), cantidad: 1, motivo: "Dotación inicial" });
-    add("rrhh", "contratos", t, { fecha: t.fechaIngreso, tipoContrato: t.tipoContrato, cargo: t.cargo, salario: t.salario, estado: "Vigente", fechaFin: t.tipoContrato === "Término fijo" ? fechaEn(anio, Math.min(12, mesActual + 1), 1) : "" });
-    add("rrhh", "dotacion", t, { fecha: fechaEn(anio, 4, 30), elementos: "Camisa, pantalón y zapatos", cantidad: 3, entrega: "Abril" });
-    if (Math.random() < 0.5) add("rrhh", "vacaciones", t, { fecha: fechaEn(anio, 1 + Math.floor(Math.random() * Math.max(1, mesActual)), 2), dias: 15, periodo: `${anio - 1}-${anio}` });
-    add("rrhh", "desempeno", t, { fecha: fechaEn(anio, Math.min(6, mesActual), 30), evaluador: "Jefe inmediato", puntaje: 65 + Math.floor(Math.random() * 35) });
-    if (Math.random() < 0.4) add("rrhh", "permisos", t, { fecha: fechaEn(anio, Math.max(1, mesActual - 1), 9), tipoPermiso: "Cita médica", horas: 3 });
   }
   add("sgsst", "peligros", null, { fecha: fechaEn(anio, 1, 20), area: "Producción", actividad: "Operación de máquinas", clasificacion: "Condiciones de seguridad", peligro: "Atrapamiento", nivelRiesgo: "II - No aceptable o aceptable con control", expuestos: 6, controles: "Guardas de seguridad, capacitación" });
   add("sgsst", "peligros", null, { fecha: fechaEn(anio, 1, 20), area: "Administrativa", actividad: "Trabajo en computador", clasificacion: "Biomecánico", peligro: "Postura prolongada", nivelRiesgo: "III - Mejorable", expuestos: 2, controles: "Pausas activas" });
-
-  const conductores = activos.filter((t) => t.esConductor);
-  const placas = ["ABC123", "XYZ789"];
-  const vehs = placas.map((placa, i) => {
-    const v = { id: uid(), empresaId: E, modulo: "pesv", tipo: "vehiculos", trabajadorId: null, fecha: fechaEn(anio, 1, 2), area: "Logística", datos: { fecha: fechaEn(anio, 1, 2), placa, tipoVehiculo: i ? "Camión" : "Camioneta", marca: i ? "Chevrolet NPR" : "Toyota Hilux", modelo: 2020 + i, propiedad: "Propio", conductor: conductores[i % conductores.length]?.id, soatVence: fechaEn(anio, Math.min(12, mesActual + i), 20), tecnoVence: fechaEn(anio + 1, 3, 1) }, creado: new Date().toISOString(), actualizado: new Date().toISOString() };
-    regs.push(v);
-    return v;
-  });
-  for (let m = 1; m <= mesActual; m++) {
-    for (const v of vehs) {
-      const t = conductores.find((c) => c.id === v.datos.conductor) || conductores[0];
-      if (t) add("pesv", "preoperacionales", t, { fecha: fechaEn(anio, m, 3), vehiculo: v.id, kilometraje: 40000 + m * 1500, resultado: Math.random() < 0.85 ? "Apto para operar" : "Apto con observaciones" });
-    }
-    if (m % 3 === 0) add("pesv", "mantenimientos", null, { fecha: fechaEn(anio, m, 18), vehiculo: azar(vehs).id, tipoMantenimiento: "Preventivo", costo: 450000, area: "Logística" });
-  }
-  for (const t of conductores) add("pesv", "capacitacionVial", t, { fecha: fechaEn(anio, 2, 14), tipoActividad: "Capacitación vial", tema: "Manejo defensivo", horas: 4, resultado: "Aprobado" });
-
-  // Control de ausentismo (RRHH)
-  const tiposAus = ["Cita Médica", "Permiso Personal", "Incapacidad Médica", "No Trabajo", "Cita Médica Hijos", "Grave Calamidad Doméstica", "Vacaciones"];
-  for (let m = Math.max(1, mesActual - 5); m <= mesActual; m++) {
-    for (let k = 0; k < 3; k++) {
-      const t = azar(activos);
-      const tipoA = azar(tiposAus);
-      const dia = 3 + k * 8 + (m % 3);
-      const porHoras = ["Cita Médica", "Cita Médica Hijos", "Permiso Personal"].includes(tipoA) && Math.random() < 0.7;
-      const largo = tipoA === "Vacaciones" ? 5 : tipoA === "Incapacidad Médica" ? 3 : 1;
-      const ini = fechaEn(anio, m, dia), fin = fechaEn(anio, m, porHoras ? dia : dia + largo - 1);
-      add("rrhh", "ausencias", t, { fecha: ini, fechaFin: fin, tipoAusencia: tipoA, horaSalida: porHoras ? "08:00" : "", horaEntrada: porHoras ? "11:00" : "",
-        minutos: porHoras ? 180 : 0, dias: porHoras ? 0 : largo, estado: Math.random() < 0.6 ? "Aprobado" : "Pendiente", registrado: ini, acta: tipoA === "Incapacidad Médica" ? "INC-" + (1000 + m * 10 + k) : "" });
-    }
-  }
 
   await db.registros.bulkAdd(regs);
   try { await crearUsuario({ nombre: "Usuario Empresa Demo", usuario: "demo", clave: "demo1234", rol: "editor", empresaId: E }); } catch { /* ya existe */ }

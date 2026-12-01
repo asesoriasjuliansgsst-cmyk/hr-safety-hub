@@ -95,6 +95,7 @@ function MenuModulos() {
             <NavLink end to={`/m/${m.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
               <Gauge size={15} />Resumen del sistema
             </NavLink>
+            {m.submodulos.length === 0 && <div className="side-sub" style={{ opacity: .6, cursor: "default" }}>Aún sin módulos</div>}
             {m.submodulos.filter((s) => puedeVer(m.clave, s.clave)).map((s) => (
               <NavLink key={s.clave} to={`/m/${m.clave}/${s.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
                 <span className="side-sub-punto" style={{ background: s.color }} />{s.nombre}

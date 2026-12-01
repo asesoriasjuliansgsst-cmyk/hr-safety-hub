@@ -76,6 +76,7 @@ export default function SelectorSistema() {
                   <div className="selector-mod-desc">{m.nombreLargo}</div>
                   <div className="selector-mod-norma">{m.norma}</div>
                   <ul className="selector-mod-subs">
+                    {subs.length === 0 && <li className="muted">Módulos en preparación</li>}
                     {subs.slice(0, 4).map((s) => <li key={s.clave}>{s.nombre}</li>)}
                     {subs.length > 4 && <li>y {subs.length - 4} más…</li>}
                   </ul>
