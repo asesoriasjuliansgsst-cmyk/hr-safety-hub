@@ -11,12 +11,12 @@ import Empresas, { EmpresaDetalle } from "@/pages/Admin";
 import Ajustes from "@/pages/Ajustes";
 import Usuarios from "@/pages/Usuarios";
 import SelectorSistema from "@/pages/SelectorSistema";
-import { CargandoMarca } from "@/components/app/ui";
+import { CargandoMarca, PantallaSaludo } from "@/components/app/ui";
 
 // Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
 const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
 
-function Rutas() {
+function Pantallas() {
   const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso, sistema, puedeVer } = useAuth();
 
   if (sinAcceso) return <SinAcceso />;
@@ -50,6 +50,15 @@ function Rutas() {
       </Routes>
     </Shell>
   );
+}
+
+// Muestra la bienvenida o la despedida encima de la pantalla actual
+function Rutas() {
+  const { cargando, saludo, cerrarSaludo } = useAuth();
+  return (<>
+    <Pantallas />
+    {saludo && !cargando && <PantallaSaludo key={saludo.tipo + saludo.frase} saludo={saludo} onCerrar={cerrarSaludo} />}
+  </>);
 }
 
 export default function App() {

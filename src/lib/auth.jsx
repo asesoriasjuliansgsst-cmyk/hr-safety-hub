@@ -8,6 +8,7 @@
 // =====================================================================
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { FRASES_BIENVENIDA, FRASES_DESPEDIDA, fraseAlAzar } from "./frases";
 import { db } from "./db";
 import { uid, diasHasta } from "./util";
 import { permisosPorDefecto } from "./modules";
@@ -262,7 +263,24 @@ export function AuthProvider({ children }) {
     try { clave ? sessionStorage.setItem("sistema", clave) : sessionStorage.removeItem("sistema"); } catch { /* sin almacenamiento */ }
     setSistema(clave);
   }, []);
-  const salirTodo = useCallback(() => { elegirSistema(null); sesion.logout(); }, [elegirSistema, sesion]);
+  // Bienvenida al iniciar sesión y despedida al cerrarla, con una frase motivacional
+  const [saludo, setSaludo] = useState(null);
+  const cerrarSaludo = useCallback(() => setSaludo(null), []);
+  const entrar = useCallback(async (u, c, recordar) => {
+    try { sessionStorage.setItem("bienvenida", "1"); } catch { /* sin almacenamiento */ }
+    try { return await sesion.login(u, c, recordar); }
+    catch (e) { try { sessionStorage.removeItem("bienvenida"); } catch { /* */ } throw e; }
+  }, [sesion]);
+  useEffect(() => {
+    if (!usuario?.nombre) return;
+    let pendiente = false;
+    try { pendiente = sessionStorage.getItem("bienvenida") === "1"; sessionStorage.removeItem("bienvenida"); } catch { /* */ }
+    if (pendiente) setSaludo({ tipo: "bienvenida", nombre: usuario.nombre, frase: fraseAlAzar(FRASES_BIENVENIDA) });
+  }, [usuario?.nombre]);
+  const salirTodo = useCallback(() => {
+    if (usuario?.nombre) setSaludo({ tipo: "despedida", nombre: usuario.nombre, frase: fraseAlAzar(FRASES_DESPEDIDA) });
+    elegirSistema(null); sesion.logout();
+  }, [elegirSistema, sesion, usuario?.nombre]);
 
   const puedeInforme = useCallback((tipo) => esSuper || empresa?.permisos?.informes?.[tipo] !== false, [esSuper, empresa]);
   const puedeEditar = esSuper || usuario?.rol === "editor";
@@ -270,7 +288,7 @@ export function AuthProvider({ children }) {
   const cargando = sesion.cargando || (usuario && empresaId && empresa === undefined) || (modoNube && usuario && !esSuper && empresaId && !empresa);
 
   return (
-    <AuthCtx.Provider value={{ ...sesion, logout: salirTodo, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube, sistema, elegirSistema }}>
+    <AuthCtx.Provider value={{ ...sesion, login: entrar, logout: salirTodo, saludo, cerrarSaludo, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube, sistema, elegirSistema }}>
       {children}
     </AuthCtx.Provider>
   );
