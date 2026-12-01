@@ -14,7 +14,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { ChevronLeft, FileChartColumn, UserRound, Layers, Table2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getModulo } from "@/lib/modules";
+import { getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, indicadoresSST, subsVisibles, sumar, calcularAlertas } from "@/lib/registros";
 import { enPeriodo, MESES, MESES_CORTOS, fmtNum, fmtFecha, nombreTrabajador, normalizar, exportarExcel, diasHasta } from "@/lib/util";
 import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, ModTile, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
@@ -47,7 +47,7 @@ function useBase() {
   const vehiculos = useVehiculos(auth.empresaId);
   const areas = useAreas(auth.empresaId);
   const mapas = useMemo(() => mapasDe(trabajadores, vehiculos), [trabajadores, vehiculos]);
-  const modulos = useMemo(() => subsVisibles(auth.puedeVer), [auth.puedeVer]);
+  const modulos = useMemo(() => subsVisibles(auth.puedeVer).filter((m) => m.submodulos.length > 0), [auth.puedeVer]);
   return { ...auth, registros, trabajadores, vehiculos, areas, mapas, modulos };
 }
 
@@ -245,7 +245,7 @@ export function InformeTrabajador() {
   const R = resumenTrabajador(regs);
   const examenVigente = resumenTrabajador(todos).examen;
   const alertas = calcularAlertas({ registros: todos, trabajadores: [t], puedeVer: b.puedeVer });
-  const ver = (mod, sub) => b.puedeVer(mod, sub);
+  const ver = (mod, sub) => !!getSubmodulo(mod, sub) && b.puedeVer(mod, sub);
 
   function excel() {
     const hojas = [{ nombre: "Trabajador", filas: [{ Nombre: nombreTrabajador(t), Documento: t.documento, Cargo: t.cargo, Área: t.area, Estado: t.estado, Ingreso: fmtFecha(t.fechaIngreso), EPS: t.eps, AFP: t.afp, ARL: t.arl }] }];
@@ -291,7 +291,7 @@ export function InformeTrabajador() {
           {ver("sgsst", "epp") && <Kpi etiqueta="EPP entregados" valor={R.epp} icono="HardHat" color="#C9A100" />}
         </div>
       </>)}
-      {b.puedeVer("rrhh") && (<>
+      {["vacaciones", "permisos", "desempeno", "disciplinarios"].some((x) => ver("rrhh", x)) && (<>
         <div className="h2">Recursos humanos</div>
         <div className="kpis">
           {ver("rrhh", "vacaciones") && <Kpi etiqueta="Días de vacaciones" valor={R.diasVacaciones} icono="TreePalm" color="var(--verde)" />}
@@ -300,7 +300,7 @@ export function InformeTrabajador() {
           {ver("rrhh", "disciplinarios") && <Kpi etiqueta="Procesos disciplinarios" valor={R.disciplinarios} icono="Gavel" color="var(--rojo)" />}
         </div>
       </>)}
-      {b.puedeVer("pesv") && (t.esConductor || R.preoperacionales > 0 || R.siniestros > 0) && (<>
+      {["preoperacionales", "siniestros", "capacitacionVial"].some((x) => ver("pesv", x)) && (t.esConductor || R.preoperacionales > 0 || R.siniestros > 0) && (<>
         <div className="h2">Seguridad vial (PESV)</div>
         <div className="kpis">
           <Kpi etiqueta="Licencia de conducción" valor={t.categoriaLicencia || "—"} icono="CarFront" color="var(--naranja)" pie={t.licenciaVence ? (diasHasta(t.licenciaVence) < 0 ? "VENCIDA " : "Vence ") + fmtFecha(t.licenciaVence) : "Sin fecha"} />
@@ -410,7 +410,7 @@ export function InformeGeneral() {
   if (!b.empresaId) return <SinEmpresa />;
   if (!b.puedeInforme("general")) return <SinPermiso />;
 
-  const v = b.puedeVer;
+  const v = (mod, sub) => !!getSubmodulo(mod, sub) && b.puedeVer(mod, sub);
   const cols = [
     v("sgsst", "accidentes") && { k: "accidentes", e: "AT" },
     v("sgsst", "accidentes") && { k: "diasIncapacidad", e: "Días incap." },

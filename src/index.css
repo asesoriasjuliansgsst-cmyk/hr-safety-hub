@@ -715,3 +715,5 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
   .mod-tile:hover .mod-tile-icono, .mod-tile.tocado .mod-tile-icono, .selector-tarjeta:hover .icono-tile { animation: none !important; transform: scale(1.06); }
   .mod-tile-brillo { display: none; }
 }
+.vacio-sistema { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; font-family: var(--marca-letra); }
+.vacio-sistema b { font-size: 17px; }

@@ -7,7 +7,6 @@ import { columnasDe, valorCampo, mapasDe, filasExcel } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
 import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
-import Ausentismo from "./Ausentismo";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 import { FileSpreadsheet, FileChartColumn } from "lucide-react";
 
@@ -45,6 +44,12 @@ export function Modulo() {
           <p>{m.nombreLargo}<br /><span style={{ fontSize: 12.5, opacity: .8 }}>{m.norma}</span></p>
         </div>
       </div>
+      {m.submodulos.length === 0 && (
+        <div className="tarjeta vacio-sistema">
+          <span className="mod-tile-icono" style={{ "--c": m.color }}><Icono nombre={m.icono} size={30} /></span>
+          <div><b>Este sistema aún no tiene módulos</b><div className="muted">Los módulos de {m.clave === "rrhh" ? "Recursos Humanos" : m.nombre} se agregarán próximamente.</div></div>
+        </div>
+      )}
       <div className="mod-grilla">
         {m.submodulos.filter((s) => puedeVer(mod, s.clave)).map((s) => {
           const regs = registros.filter((r) => r.tipo === s.clave);
@@ -53,7 +58,7 @@ export function Modulo() {
               dato={regs.filter((r) => enPeriodo(r.fecha, anio)).length} datoPie={`registros en ${anio}`} />
           );
         })}
-        <ModTile to={`/informes/modulo?m=${mod}`} icono={<FileChartColumn size={30} />} color="#FF2D55" titulo={`Informe de ${m.nombre}`} desc="Indicadores, gráficas, PDF y Excel" />
+        {m.submodulos.length > 0 && <ModTile to={`/informes/modulo?m=${mod}`} icono={<FileChartColumn size={30} />} color="#FF2D55" titulo={`Informe de ${m.nombre}`} desc="Indicadores, gráficas, PDF y Excel" />}
       </div>
     </>
   );
@@ -88,8 +93,6 @@ export function Submodulo() {
   }, [registros, s, anio, mes, area, q, mapas]);
 
   if (!m || !s || !puedeVer(mod, sub)) return <Navigate to="/" replace />;
-  // Submódulos con pantalla propia
-  if (s.pantalla === "ausencias") return <Ausentismo />;
   if (!empresaId) return <SinEmpresa />;
   const cols = columnasDe(s);
 
