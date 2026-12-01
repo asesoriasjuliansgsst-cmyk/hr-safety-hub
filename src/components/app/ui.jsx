@@ -1,5 +1,6 @@
 // Componentes visuales reutilizables con estilo Apple.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
@@ -323,5 +324,27 @@ export function CargandoMarca({ texto = "Cargando…", superpuesto = false }) {
       <div className="cargando-anillo"><img src={marca.logo} alt="" /></div>
       <b>{texto}</b>
     </div>
+  );
+}
+
+// ---------- Tarjeta de módulo con ícono animado ----------
+// Se mueve al pasar el cursor (computador) o al tocarla (celular / iPad).
+export function ModTile({ to, icono, color = "var(--azul)", titulo, desc, dato, datoPie, onClick }) {
+  const nav = useNavigate();
+  const [tocado, setTocado] = useState(false);
+  const ir = (e) => {
+    e.preventDefault();
+    setTocado(true);
+    // Deja ver la animación un instante antes de abrir
+    setTimeout(() => { setTocado(false); onClick ? onClick() : nav(to); }, 260);
+  };
+  return (
+    <a href={to ? `#${to}` : "#"} className={"mod-tile" + (tocado ? " tocado" : "")} style={{ "--c": color }} onClick={ir}>
+      <span className="mod-tile-brillo" aria-hidden="true" />
+      <span className="mod-tile-icono">{typeof icono === "string" ? <Icono nombre={icono} size={30} strokeWidth={2.1} /> : icono}</span>
+      <span className="mod-tile-titulo">{titulo}</span>
+      {desc && <span className="mod-tile-desc">{desc}</span>}
+      {dato !== undefined && <span className="mod-tile-dato"><b>{dato}</b>{datoPie && <span> {datoPie}</span>}</span>}
+    </a>
   );
 }

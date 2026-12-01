@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
-import { Bell, Building2 } from "lucide-react";
+import { Bell, Building2, FileChartColumn } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MODULOS } from "@/lib/modules";
 import { calcularAlertas, sumar } from "@/lib/registros";
 import { enPeriodo, fmtFecha, diasHasta, fmtDinero } from "@/lib/util";
-import { Kpi, Tile, Chevron, useTrabajadores, Vacio } from "@/components/app/ui";
+import { Kpi, Tile, Chevron, useTrabajadores, Vacio, ModTile } from "@/components/app/ui";
 
 export function SinEmpresa() {
   return (
@@ -90,14 +90,13 @@ export default function Inicio() {
           </div>
 
           <div className="h2">Sistemas</div>
-          <div className="grilla">
+          <div className="mod-grilla">
             {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
-              <Link key={m.clave} to={`/m/${m.clave}`} className="tarjeta mod-card">
-                <Tile icono={m.icono} color={m.color} grande />
-                <div><div className="nombre">{m.nombre}</div><div className="desc">{m.nombreLargo}</div></div>
-                <div className="desc">{registros.filter((r) => r.modulo === m.clave).length} registros</div>
-              </Link>
+              <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}
+                desc={m.nombreLargo} dato={registros.filter((r) => r.modulo === m.clave).length} datoPie="registros" />
             ))}
+            <ModTile to="/trabajadores" icono="Users" color="#5856D6" titulo="Trabajadores" desc="Hojas de vida y buscador" />
+            <ModTile to="/informes" icono={<FileChartColumn size={30} />} color="#FF2D55" titulo="Informes" desc="Por módulo, trabajador y área" />
           </div>
 
           <div className="h2 fila-flex"><Bell size={20} />Alertas y vencimientos</div>

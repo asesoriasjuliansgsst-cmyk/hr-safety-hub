@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { getModulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, indicadoresSST, subsVisibles, sumar, calcularAlertas } from "@/lib/registros";
 import { enPeriodo, MESES, MESES_CORTOS, fmtNum, fmtFecha, nombreTrabajador, normalizar, exportarExcel, diasHasta } from "@/lib/util";
-import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, ModTile, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 
 const textoPeriodo = (anio, mes) => (mes ? `${MESES[mes - 1]} de ${anio}` : `Año ${anio}`);
@@ -56,24 +56,18 @@ export default function Informes() {
   const { empresaId, puedeInforme } = useAuth();
   if (!empresaId) return <SinEmpresa />;
   const tipos = [
-    { clave: "modulo", ruta: "/informes/modulo", nombre: "Informes por módulo", desc: "SG-SST, RRHH y PESV con filtros por mes, año y área. Incluye indicadores de la Res. 0312.", color: "#34C759", icono: <FileChartColumn size={17} /> },
-    { clave: "trabajador", ruta: "/informes/trabajador", nombre: "Informe ejecutivo por trabajador", desc: "Resumen de una página con todo lo de un trabajador.", color: "#007AFF", icono: <UserRound size={17} /> },
-    { clave: "areas", ruta: "/informes/areas", nombre: "Informe por áreas", desc: "Comparativo de indicadores entre áreas.", color: "#FF9500", icono: <Layers size={17} /> },
-    { clave: "general", ruta: "/informes/general", nombre: "Informe general de trabajadores", desc: "Una fila por trabajador con sus indicadores del periodo.", color: "#AF52DE", icono: <Table2 size={17} /> },
+    { clave: "modulo", ruta: "/informes/modulo", nombre: "Informes por módulo", desc: "SG-SST, RRHH y PESV con filtros por mes, año y área. Incluye indicadores de la Res. 0312.", color: "#34C759", icono: <FileChartColumn size={30} /> },
+    { clave: "trabajador", ruta: "/informes/trabajador", nombre: "Informe ejecutivo por trabajador", desc: "Resumen de una página con todo lo de un trabajador.", color: "#007AFF", icono: <UserRound size={30} /> },
+    { clave: "areas", ruta: "/informes/areas", nombre: "Informe por áreas", desc: "Comparativo de indicadores entre áreas.", color: "#FF9500", icono: <Layers size={30} /> },
+    { clave: "general", ruta: "/informes/general", nombre: "Informe general de trabajadores", desc: "Una fila por trabajador con sus indicadores del periodo.", color: "#AF52DE", icono: <Table2 size={30} /> },
   ].filter((t) => puedeInforme(t.clave));
   return (
     <>
       <h1 className="titulo-grande">Informes</h1>
       <p className="subtitulo">Imprímalos, guárdelos en PDF o expórtelos a Excel</p>
       {tipos.length === 0 ? <div className="lista"><Vacio texto="Su empresa no tiene informes habilitados." /></div> : (
-        <div className="lista">
-          {tipos.map((t) => (
-            <Link key={t.clave} to={t.ruta} className="fila">
-              <Tile color={t.color}>{t.icono}</Tile>
-              <div className="cuerpo"><div className="t1">{t.nombre}</div><div className="t2" style={{ whiteSpace: "normal" }}>{t.desc}</div></div>
-              <Chevron />
-            </Link>
-          ))}
+        <div className="mod-grilla">
+          {tipos.map((t) => <ModTile key={t.clave} to={t.ruta} icono={t.icono} color={t.color} titulo={t.nombre} desc={t.desc} />)}
         </div>
       )}
     </>
