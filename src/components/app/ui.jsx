@@ -327,6 +327,36 @@ export function CargandoMarca({ texto = "Cargando…", superpuesto = false }) {
   );
 }
 
+// ---------- Bienvenida / despedida con frase motivacional ----------
+// Aparece unos segundos y se cierra sola, o al tocar "Continuar".
+export function PantallaSaludo({ saludo, onCerrar }) {
+  const marca = useMarca();
+  const bienvenida = saludo.tipo === "bienvenida";
+  const duracion = bienvenida ? 6000 : 5000;
+  const [saliendo, setSaliendo] = useState(false);
+  const cerrar = useCallback(() => { setSaliendo(true); setTimeout(onCerrar, 350); }, [onCerrar]);
+  useEffect(() => { const t = setTimeout(cerrar, duracion); return () => clearTimeout(t); }, [cerrar, duracion]);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape" || e.key === "Enter") cerrar(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [cerrar]);
+  const nombre = (saludo.nombre || "").split(" ")[0];
+  const h = new Date().getHours();
+  const momento = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+  return (
+    <div className={"saludo " + saludo.tipo + (saliendo ? " saliendo" : "")} role="dialog" aria-modal="true" aria-labelledby="saludo-titulo" onClick={cerrar}>
+      <div className="saludo-tarjeta" onClick={(e) => e.stopPropagation()}>
+        <img src={marca.logo} alt={marca.nombre} className="saludo-logo" />
+        <div className="saludo-momento">{bienvenida ? momento : "Sesión cerrada"}</div>
+        <h1 id="saludo-titulo" className="saludo-titulo">{bienvenida ? <>¡Bienvenido(a), {nombre}!</> : <>¡Hasta pronto, {nombre}!</>}</h1>
+        <blockquote className="saludo-frase">“{saludo.frase}”</blockquote>
+        <button className="saludo-btn" onClick={cerrar} autoFocus>{bienvenida ? "Comenzar" : "Continuar"}</button>
+        <div className="saludo-barra" style={{ animationDuration: duracion + "ms" }} />
+      </div>
+    </div>
+  );
+}
+
 // ---------- Tarjeta de módulo con ícono animado ----------
 // Se mueve al pasar el cursor (computador) o al tocarla (celular / iPad).
 export function ModTile({ to, icono, color = "var(--azul)", titulo, desc, dato, datoPie, onClick }) {

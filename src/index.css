@@ -717,3 +717,29 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
 }
 .vacio-sistema { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; font-family: var(--marca-letra); }
 .vacio-sistema b { font-size: 17px; }
+
+/* ---------- Bienvenida y despedida ---------- */
+.saludo { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px 16px; font-family: var(--marca-letra);
+  background: radial-gradient(120% 90% at 20% 0%, #1b3557 0%, #0e1a2b 60%, #08111d 100%); animation: saludo-in .45s ease both; overflow-y: auto; }
+.saludo.despedida { background: radial-gradient(120% 90% at 80% 100%, #1b3557 0%, #0e1a2b 60%, #08111d 100%); }
+.saludo.saliendo { animation: saludo-out .35s ease forwards; }
+.saludo-tarjeta { position: relative; width: min(560px, 100%); text-align: center; color: #fff; padding: 36px 28px 30px; border-radius: 28px; overflow: hidden;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.45);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: saludo-sube .6s cubic-bezier(.2,.9,.3,1.2) .05s both; }
+.saludo-logo { width: 150px; max-width: 60%; height: auto; margin: 0 auto 14px; display: block; filter: drop-shadow(0 6px 18px rgba(0,0,0,.35)); animation: saludo-latido 2.4s ease-in-out .7s infinite; }
+.saludo-momento { color: var(--verde-marca); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+.saludo-titulo { margin: 8px 0 18px; font-size: clamp(26px, 6vw, 36px); line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; }
+.saludo-frase { margin: 0 auto 26px; max-width: 440px; font-size: clamp(16px, 3.8vw, 19px); line-height: 1.55; color: rgba(255,255,255,.86); font-style: italic;
+  padding: 16px 18px; border-left: 3px solid var(--verde-marca); background: rgba(255,255,255,.05); border-radius: 0 14px 14px 0; text-align: left; }
+.saludo-btn { font: inherit; font-weight: 600; font-size: 16px; color: #0e1a2b; background: var(--verde-marca); border: 0; border-radius: 999px; padding: 12px 34px; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(95,207,138,.35); transition: transform .15s ease, box-shadow .15s ease; }
+.saludo-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(95,207,138,.45); }
+.saludo-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.saludo-barra { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: linear-gradient(90deg, var(--verde-marca), #4aa3ff); transform-origin: left; animation: saludo-tiempo linear forwards; }
+@keyframes saludo-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes saludo-out { to { opacity: 0; transform: scale(1.03); } }
+@keyframes saludo-sube { from { opacity: 0; transform: translateY(28px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes saludo-latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes saludo-tiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .saludo, .saludo-tarjeta, .saludo-logo { animation: none; } }
+@media print { .saludo { display: none; } }
