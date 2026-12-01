@@ -28,6 +28,10 @@ export async function cargarDemo() {
       caja: "Comfama", genero: i % 2 ? "Femenino" : "Masculino", grupoSanguineo: azar(["O+", "A+", "B+"]), telefono: "300" + (1000000 + i * 31337),
       esConductor: area === "Logística", licencia: area === "Logística" ? "LC" + (5000 + i) : "", categoriaLicencia: area === "Logística" ? "C2" : "",
       licenciaVence: area === "Logística" ? fechaEn(anio, Math.min(12, mesActual + 1), 5) : "", creado: new Date().toISOString(),
+      // Cumpleaños repartidos en el año (algunos en el mes actual)
+      fechaNacimiento: fechaEn(anio - 22 - i * 3, i < 3 ? mesActual : ((i * 5) % 12) + 1, i < 3 ? Math.min(28, new Date().getDate() + i * 2) : 3 + i),
+      estadoCivil: azar(["Soltero(a)", "Casado(a)", "Unión libre"]), escolaridad: azar(["Bachiller", "Técnico", "Tecnólogo", "Profesional"]),
+      estrato: azar(["1", "2", "3", "4"]), tipoVivienda: azar(["Propia", "Arrendada", "Familiar"]), personasACargo: Math.floor(Math.random() * 4),
     };
   });
   await db.trabajadores.bulkAdd(trabajadores);
@@ -57,6 +61,26 @@ export async function cargarDemo() {
   }
   add("sgsst", "peligros", null, { fecha: fechaEn(anio, 1, 20), area: "Producción", actividad: "Operación de máquinas", clasificacion: "Condiciones de seguridad", peligro: "Atrapamiento", nivelRiesgo: "II - No aceptable o aceptable con control", expuestos: 6, controles: "Guardas de seguridad, capacitación" });
   add("sgsst", "peligros", null, { fecha: fechaEn(anio, 1, 20), area: "Administrativa", actividad: "Trabajo en computador", clasificacion: "Biomecánico", peligro: "Postura prolongada", nivelRiesgo: "III - Mejorable", expuestos: 2, controles: "Pausas activas" });
+
+  // Recursos Humanos
+  const tiposAus = ["Enfermedad general", "Cita médica", "Permiso remunerado", "Calamidad doméstica", "Licencia de luto"];
+  for (let m = 1; m <= mesActual; m++) {
+    for (let k = 0; k < 3; k++) {
+      const t = azar(activos), d = 2 + k * 8, dias = 1 + Math.floor(Math.random() * 2);
+      add("rrhh", "ausencias", t, { fecha: fechaEn(anio, m, d), fechaFin: fechaEn(anio, m, d + dias - 1), tipoAusencia: azar(tiposAus), dias, horas: 0, soporte: true });
+    }
+    if (Math.random() < 0.7) {
+      const t = azar(activos), d = 10, dias = 2 + Math.floor(Math.random() * 4);
+      add("rrhh", "incapacidades", t, { fecha: fechaEn(anio, m, d), fechaFin: fechaEn(anio, m, d + dias - 1), dias, tipoIncapacidad: azar(["Enfermedad general", "Enfermedad general", "Accidente de trabajo"]), diagnostico: azar(["J069", "M545", "A09X"]) });
+    }
+    const t = azar(activos);
+    add("rrhh", "horasExtras", t, { fecha: fechaEn(anio, m, 15), tipoHora: "Extra diurna (25 %)", horaInicio: "17:00", horaFin: "19:00", cantidad: 2, autorizadoPor: "Jefe de producción" });
+    add("rrhh", "formacion", azar(activos), { fecha: fechaEn(anio, m, 22), tema: azar(["Servicio al cliente", "Trabajo en equipo", "Liderazgo"]), tipo: "Taller", horas: 3, asistio: true });
+  }
+  const hoyD = new Date().getDate();
+  add("rrhh", "vacaciones", activos[1], { fecha: fechaEn(anio, mesActual, Math.max(1, hoyD - 2)), fechaFin: fechaEn(anio, mesActual, Math.min(28, hoyD + 10)), dias: 10, tipoVacaciones: "Disfrutadas", periodo: `${anio - 1}-${anio}` });
+  add("rrhh", "contratos", activos[2], { fecha: fechaEn(anio - 1, mesActual, 1), tipoContrato: "Término fijo", cargo: activos[2].cargo, fechaFin: fechaEn(anio, mesActual, Math.min(28, hoyD + 12)), estado: "Vigente" });
+  add("rrhh", "examenesOcupacionales", activos[4], { fecha: fechaEn(anio - 1, mesActual, 1), tipoExamen: "Periódico", concepto: "Apto", proximoExamen: fechaEn(anio, mesActual, Math.max(1, hoyD - 3)) });
 
   await db.registros.bulkAdd(regs);
   try { await crearUsuario({ nombre: "Usuario Empresa Demo", usuario: "demo", clave: "demo1234", rol: "editor", empresaId: E }); } catch { /* ya existe */ }

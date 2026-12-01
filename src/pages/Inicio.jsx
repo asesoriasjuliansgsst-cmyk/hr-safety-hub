@@ -24,7 +24,7 @@ export function useRegistrosEmpresa(empresaId) {
   return useLiveQuery(() => (empresaId ? db.registros.where("empresaId").equals(empresaId).toArray() : []), [empresaId], []);
 }
 
-function ResumenAdmin() {
+export function ResumenAdmin() {
   const empresas = useLiveQuery(() => db.empresas.toArray(), [], []);
   const suspendidas = empresas.filter((e) => e.estado === "suspendida");
   const enMora = empresas.filter((e) => e.estado === "activa" && e.pago?.proximoPago && diasHasta(e.pago.proximoPago) < 0);

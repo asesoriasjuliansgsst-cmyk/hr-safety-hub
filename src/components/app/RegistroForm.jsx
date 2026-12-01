@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre } from "@/lib/util";
 import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -18,6 +18,23 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   const [tId, setTId] = useState(registro?.trabajadorId || trabajadorId || "");
   const [error, setError] = useState("");
   const soloLectura = !puedeEditar;
+
+  // Cambia un campo y recalcula los que dependen de él (días u horas)
+  function cambiar(clave, v) {
+    setDatos((d) => {
+      const n = { ...d, [clave]: v };
+      for (const c of sub.campos) {
+        const [a, b] = c.diasDe || c.diasHabiles || c.horasDe || [];
+        if (!a || (clave !== a && clave !== b)) continue;
+        if (c.horasDe) {
+          if (n[a] && n[b]) { const m = minutosEntre(n[a], n[b]); if (m > 0) n[c.clave] = Math.round((m / 60) * 100) / 100; }
+        } else if (n[a] && (n[b] || c.diasDe)) {
+          if (!n[b] || n[b] >= n[a]) n[c.clave] = c.diasHabiles ? diasHabilesEntre(n[a], n[b]) : diasEntre(n[a], n[b]);
+        }
+      }
+      return n;
+    });
+  }
 
   async function guardar(e) {
     e.preventDefault();
@@ -50,7 +67,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
               </div>
             )}
             {sub.campos.map((c) => (
-              <CampoForm key={c.clave} def={c} valor={datos[c.clave]} onChange={(v) => setDatos((d) => ({ ...d, [c.clave]: v }))}
+              <CampoForm key={c.clave} def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
                 trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
             ))}
           </div>

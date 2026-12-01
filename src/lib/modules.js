@@ -8,6 +8,10 @@
 //                  vehiculo
 //  - "metrica: true"  -> el campo numérico se suma en los informes.
 //  - "alerta: true"   -> la fecha genera alertas de vencimiento.
+//  - "seccion"        -> dónde aparece en el menú: "principal", "modulos"
+//                        (por defecto) o "administracion".
+//  - "diasDe" / "diasHabiles" / "horasDe" -> el número se calcula solo
+//                        a partir de dos fechas u horas del formulario.
 // =====================================================================
 
 export const MODULOS = [
@@ -190,7 +194,292 @@ export const MODULOS = [
     color: "#007AFF",
     icono: "Users",
     submodulos: [
-      // Los módulos de este sistema se irán agregando aquí.
+      // ---------- PRINCIPAL ----------
+      {
+        clave: "vacaciones", seccion: "principal", nombre: "Vacaciones", icono: "Plane", color: "#34C759", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "fechaFin", etiqueta: "Fecha de finalización", tipo: "fecha", requerido: true },
+          { clave: "dias", etiqueta: "Días hábiles disfrutados", tipo: "numero", metrica: true, diasHabiles: ["fecha", "fechaFin"] },
+          { clave: "fechaRegreso", etiqueta: "Fecha de regreso", tipo: "fecha" },
+          { clave: "periodo", etiqueta: "Periodo causado (ej. 2025-2026)", tipo: "texto" },
+          { clave: "tipoVacaciones", etiqueta: "Tipo", tipo: "lista", opciones: ["Disfrutadas", "Compensadas en dinero", "Anticipadas", "Colectivas"] },
+          { clave: "aprobadoPor", etiqueta: "Aprobado por", tipo: "texto" },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "fechaFin", "dias", "tipoVacaciones"],
+      },
+      // ---------- MÓDULOS ----------
+      {
+        clave: "ausencias", nombre: "Control de Ausentismo", icono: "CalendarX", color: "#FF9500", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "fechaFin", etiqueta: "Fecha de finalización", tipo: "fecha" },
+          { clave: "tipoAusencia", etiqueta: "Tipo de ausencia", tipo: "lista", requerido: true,
+            opciones: ["Enfermedad general", "Cita médica", "Permiso remunerado", "Permiso no remunerado", "Licencia de luto", "Licencia de maternidad", "Licencia de paternidad", "Licencia por matrimonio", "Calamidad doméstica", "Diligencia judicial", "Falta injustificada", "Suspensión", "Otro"] },
+          { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"] },
+          { clave: "horaInicio", etiqueta: "Hora de salida", tipo: "hora" },
+          { clave: "horaFin", etiqueta: "Hora de regreso", tipo: "hora" },
+          { clave: "horas", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true },
+          { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoAusencia", "dias", "horas"],
+      },
+      {
+        clave: "incapacidades", nombre: "Incapacidades", icono: "ClipboardPlus", color: "#FF3B30", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "fechaFin", etiqueta: "Fecha de finalización", tipo: "fecha", requerido: true },
+          { clave: "dias", etiqueta: "Días de incapacidad", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"] },
+          { clave: "tipoIncapacidad", etiqueta: "Tipo", tipo: "lista", requerido: true,
+            opciones: ["Enfermedad general", "Accidente de trabajo", "Enfermedad laboral", "Licencia de maternidad", "Licencia de paternidad", "Accidente de tránsito (SOAT)"] },
+          { clave: "prorroga", etiqueta: "¿Es prórroga?", tipo: "si_no" },
+          { clave: "diagnostico", etiqueta: "Código diagnóstico (CIE-10)", tipo: "texto" },
+          { clave: "descripcionDx", etiqueta: "Descripción del diagnóstico", tipo: "texto" },
+          { clave: "numeroIncapacidad", etiqueta: "N.º de incapacidad", tipo: "texto" },
+          { clave: "entidad", etiqueta: "Entidad que expide", tipo: "texto" },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoIncapacidad", "diagnostico", "dias"],
+      },
+      {
+        clave: "seguimientoIncapacidades", nombre: "Control de Incapacidades", icono: "ShieldPlus", color: "#AF52DE", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de radicación", tipo: "fecha", requerido: true },
+          { clave: "numeroIncapacidad", etiqueta: "N.º de incapacidad", tipo: "texto" },
+          { clave: "entidad", etiqueta: "Entidad responsable del pago", tipo: "lista", opciones: ["EPS", "ARL", "Fondo de pensiones", "Empleador"] },
+          { clave: "estadoTramite", etiqueta: "Estado del trámite", tipo: "lista", requerido: true, opciones: ["Radicada", "Transcrita", "En revisión", "Aprobada", "Pagada", "Rechazada"] },
+          { clave: "diasAcumulados", etiqueta: "Días acumulados (control 180 días)", tipo: "numero" },
+          { clave: "valorReconocido", etiqueta: "Valor reconocido", tipo: "numero", metrica: true },
+          { clave: "valorPagado", etiqueta: "Valor pagado", tipo: "numero", metrica: true },
+          { clave: "fechaPago", etiqueta: "Fecha de pago", tipo: "fecha" },
+          { clave: "proximoSeguimiento", etiqueta: "Próximo seguimiento", tipo: "fecha", alerta: true },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "entidad", "estadoTramite", "valorReconocido"],
+      },
+      {
+        clave: "accidentesTrabajo", nombre: "Accidentes de Trabajo", icono: "TriangleAlert", color: "#FF2D55", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha del accidente", tipo: "fecha", requerido: true },
+          { clave: "hora", etiqueta: "Hora", tipo: "hora" },
+          { clave: "tipoEvento", etiqueta: "Tipo de evento", tipo: "lista", requerido: true, opciones: ["Accidente de trabajo", "Incidente", "Accidente grave", "Accidente mortal"] },
+          { clave: "lugar", etiqueta: "Lugar", tipo: "texto" },
+          { clave: "parteCuerpo", etiqueta: "Parte del cuerpo afectada", tipo: "texto" },
+          { clave: "tipoLesion", etiqueta: "Tipo de lesión", tipo: "texto" },
+          { clave: "diasIncapacidad", etiqueta: "Días de incapacidad", tipo: "numero", metrica: true },
+          { clave: "reportadoArl", etiqueta: "¿Reportado a la ARL (FURAT)?", tipo: "si_no" },
+          { clave: "numeroFurat", etiqueta: "N.º de FURAT", tipo: "texto" },
+          { clave: "investigado", etiqueta: "¿Investigado?", tipo: "si_no" },
+          { clave: "fechaInvestigacion", etiqueta: "Plazo de investigación", tipo: "fecha", alerta: true },
+          { clave: "descripcion", etiqueta: "Descripción", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoEvento", "parteCuerpo", "diasIncapacidad"],
+      },
+      {
+        clave: "citasMedicas", nombre: "Citas Médicas", icono: "Stethoscope", color: "#5AC8FA", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de la cita", tipo: "fecha", requerido: true },
+          { clave: "hora", etiqueta: "Hora", tipo: "hora" },
+          { clave: "motivo", etiqueta: "Tipo de cita", tipo: "lista", opciones: ["Medicina general", "Especialista", "Control", "Examen diagnóstico", "Odontología", "Urgencias", "Otra"] },
+          { clave: "especialidad", etiqueta: "Especialidad", tipo: "texto" },
+          { clave: "entidad", etiqueta: "IPS / Entidad", tipo: "texto" },
+          { clave: "horasAusencia", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true },
+          { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "motivo", "especialidad", "horasAusencia"],
+      },
+      {
+        clave: "terapias", nombre: "Terapias", icono: "HandHeart", color: "#30B0C7", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "tipoTerapia", etiqueta: "Tipo de terapia", tipo: "lista", requerido: true, opciones: ["Física", "Ocupacional", "Psicológica", "Respiratoria", "Del lenguaje", "Otra"] },
+          { clave: "sesionesOrdenadas", etiqueta: "Sesiones ordenadas", tipo: "numero" },
+          { clave: "sesionesRealizadas", etiqueta: "Sesiones realizadas", tipo: "numero", metrica: true },
+          { clave: "horario", etiqueta: "Horario", tipo: "texto" },
+          { clave: "entidad", etiqueta: "IPS / Entidad", tipo: "texto" },
+          { clave: "fechaFin", etiqueta: "Fecha estimada de finalización", tipo: "fecha", alerta: true },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoTerapia", "sesionesRealizadas", "sesionesOrdenadas"],
+      },
+      {
+        clave: "reubicaciones", nombre: "Reubicaciones Laborales", icono: "MoveDiagonal", color: "#5856D6", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de reubicación", tipo: "fecha", requerido: true },
+          { clave: "tipoReubicacion", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Temporal", "Definitiva", "Reintegro con restricciones", "Readaptación del puesto"] },
+          { clave: "cargoAnterior", etiqueta: "Cargo anterior", tipo: "texto" },
+          { clave: "cargoNuevo", etiqueta: "Nuevo cargo / labor", tipo: "texto" },
+          { clave: "motivo", etiqueta: "Motivo", tipo: "texto", largo: true },
+          { clave: "recomendaciones", etiqueta: "Recomendaciones médicas", tipo: "texto", largo: true },
+          { clave: "fechaRevision", etiqueta: "Fecha de revisión", tipo: "fecha", alerta: true },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Vigente", "Finalizada"] },
+        ],
+        columnas: ["fecha", "trabajador", "tipoReubicacion", "cargoNuevo", "estado"],
+      },
+      {
+        clave: "condicionesSalud", nombre: "Condiciones de Salud", icono: "Heart", color: "#FF375F", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de registro", tipo: "fecha", requerido: true },
+          { clave: "tipoCondicion", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Enfermedad crónica", "Enfermedad laboral calificada", "Discapacidad", "Embarazo", "Restricción médica", "Recomendación médica", "Otra"] },
+          { clave: "condicion", etiqueta: "Condición / diagnóstico", tipo: "texto" },
+          { clave: "restricciones", etiqueta: "Restricciones y recomendaciones", tipo: "texto", largo: true },
+          { clave: "requiereSeguimiento", etiqueta: "¿Requiere seguimiento?", tipo: "si_no" },
+          { clave: "proximoSeguimiento", etiqueta: "Próximo seguimiento", tipo: "fecha", alerta: true },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoCondicion", "condicion", "proximoSeguimiento"],
+      },
+      {
+        clave: "examenesOcupacionales", nombre: "Exámenes Ocupacionales", icono: "FileHeart", color: "#007AFF", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha del examen", tipo: "fecha", requerido: true },
+          { clave: "tipoExamen", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Ingreso", "Periódico", "Post-incapacidad", "Cambio de cargo", "Retiro"] },
+          { clave: "enfasis", etiqueta: "Énfasis / pruebas", tipo: "texto" },
+          { clave: "concepto", etiqueta: "Concepto", tipo: "lista", opciones: ["Apto", "Apto con restricciones", "Aplazado", "No apto"] },
+          { clave: "restricciones", etiqueta: "Restricciones / recomendaciones", tipo: "texto", largo: true },
+          { clave: "ips", etiqueta: "IPS / Médico", tipo: "texto" },
+          { clave: "proximoExamen", etiqueta: "Próximo examen", tipo: "fecha", alerta: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoExamen", "concepto", "proximoExamen"],
+      },
+      {
+        clave: "dotacion", nombre: "Dotación y EPP", icono: "Package", color: "#FFCC00", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de entrega", tipo: "fecha", requerido: true },
+          { clave: "tipoEntrega", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Dotación (calzado y vestido)", "EPP"] },
+          { clave: "elemento", etiqueta: "Elemento", tipo: "texto", requerido: true },
+          { clave: "talla", etiqueta: "Talla", tipo: "texto" },
+          { clave: "cantidad", etiqueta: "Cantidad", tipo: "numero", metrica: true },
+          { clave: "motivo", etiqueta: "Motivo", tipo: "lista", opciones: ["Entrega inicial", "Entrega periódica (ley)", "Reposición", "Deterioro", "Pérdida"] },
+          { clave: "proximaEntrega", etiqueta: "Próxima entrega", tipo: "fecha", alerta: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoEntrega", "elemento", "cantidad"],
+      },
+      {
+        clave: "induccion", nombre: "Inducción y Reinducción", icono: "ClipboardCheck", color: "#34C759", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "tipo", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Inducción", "Reinducción"] },
+          { clave: "temas", etiqueta: "Temas tratados", tipo: "texto", largo: true },
+          { clave: "horas", etiqueta: "Horas", tipo: "numero", metrica: true },
+          { clave: "responsable", etiqueta: "Responsable", tipo: "texto" },
+          { clave: "evaluacion", etiqueta: "Evaluación (0-100)", tipo: "numero" },
+          { clave: "proximaReinduccion", etiqueta: "Próxima reinducción", tipo: "fecha", alerta: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipo", "horas", "evaluacion"],
+      },
+      {
+        clave: "formacion", nombre: "Capacitaciones", icono: "Presentation", color: "#0A84FF", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "tema", etiqueta: "Tema", tipo: "texto", requerido: true },
+          { clave: "tipo", etiqueta: "Tipo", tipo: "lista", opciones: ["Capacitación", "Entrenamiento", "Taller", "Charla", "Curso externo"] },
+          { clave: "modalidad", etiqueta: "Modalidad", tipo: "lista", opciones: ["Presencial", "Virtual"] },
+          { clave: "horas", etiqueta: "Horas", tipo: "numero", metrica: true },
+          { clave: "capacitador", etiqueta: "Capacitador", tipo: "texto" },
+          { clave: "asistio", etiqueta: "¿Asistió?", tipo: "si_no" },
+          { clave: "calificacion", etiqueta: "Calificación (0-100)", tipo: "numero" },
+        ],
+        columnas: ["fecha", "trabajador", "tema", "horas", "calificacion"],
+      },
+      {
+        clave: "copasst", nombre: "COPASST y Convivencia", icono: "ShieldCheck", color: "#64D2FF", porTrabajador: false,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "comite", etiqueta: "Comité", tipo: "lista", requerido: true, opciones: ["COPASST", "Comité de Convivencia Laboral", "Brigada de emergencias", "Vigía SST"] },
+          { clave: "tipoActividad", etiqueta: "Actividad", tipo: "lista", opciones: ["Reunión ordinaria", "Reunión extraordinaria", "Elección / conformación", "Inspección", "Queja recibida", "Capacitación"] },
+          { clave: "tema", etiqueta: "Tema", tipo: "texto" },
+          { clave: "asistentes", etiqueta: "N.º de asistentes", tipo: "numero", metrica: true },
+          { clave: "compromisos", etiqueta: "Compromisos", tipo: "texto", largo: true },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Abierto", "En proceso", "Cerrado"] },
+          { clave: "fechaCompromiso", etiqueta: "Fecha de compromiso", tipo: "fecha", alerta: true },
+        ],
+        columnas: ["fecha", "comite", "tipoActividad", "tema", "estado"],
+      },
+      {
+        clave: "observaciones", nombre: "Observaciones", icono: "NotebookPen", color: "#8E8E93", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "tipo", etiqueta: "Tipo", tipo: "lista", requerido: true, opciones: ["Felicitación", "Observación general", "Llamado de atención verbal", "Seguimiento", "Novedad"] },
+          { clave: "descripcion", etiqueta: "Descripción", tipo: "texto", largo: true, requerido: true },
+          { clave: "registradoPor", etiqueta: "Registrado por", tipo: "texto" },
+        ],
+        columnas: ["fecha", "trabajador", "tipo", "descripcion"],
+      },
+      // ---------- ADMINISTRACIÓN ----------
+      {
+        clave: "disciplinarios", seccion: "administracion", nombre: "Procesos Disciplinarios", icono: "Scale", color: "#FF3B30", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de la falta", tipo: "fecha", requerido: true },
+          { clave: "falta", etiqueta: "Descripción de la falta", tipo: "texto", largo: true, requerido: true },
+          { clave: "tipoFalta", etiqueta: "Calificación", tipo: "lista", opciones: ["Leve", "Grave", "Gravísima"] },
+          { clave: "etapa", etiqueta: "Etapa", tipo: "lista", opciones: ["Citación a descargos", "Diligencia de descargos", "Decisión", "Apelación", "Cerrado"] },
+          { clave: "fechaDescargos", etiqueta: "Fecha de descargos", tipo: "fecha", alerta: true },
+          { clave: "sancion", etiqueta: "Sanción", tipo: "lista", opciones: ["Ninguna", "Llamado de atención escrito", "Suspensión", "Terminación con justa causa"] },
+          { clave: "diasSuspension", etiqueta: "Días de suspensión", tipo: "numero", metrica: true },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Abierto", "Cerrado"] },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoFalta", "etapa", "sancion"],
+      },
+      {
+        clave: "prestaciones", seccion: "administracion", nombre: "Prestaciones Sociales", icono: "Wallet", color: "#34C759", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "concepto", etiqueta: "Concepto", tipo: "lista", requerido: true, opciones: ["Prima de servicios", "Cesantías", "Intereses a las cesantías", "Vacaciones", "Liquidación final", "Otro"] },
+          { clave: "periodo", etiqueta: "Periodo", tipo: "texto" },
+          { clave: "valor", etiqueta: "Valor", tipo: "numero", metrica: true },
+          { clave: "fondo", etiqueta: "Fondo / medio de pago", tipo: "texto" },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Pendiente", "Pagado"] },
+          { clave: "fechaLimite", etiqueta: "Fecha límite de pago", tipo: "fecha", alerta: true },
+        ],
+        columnas: ["fecha", "trabajador", "concepto", "valor", "estado"],
+      },
+      {
+        clave: "horasExtras", seccion: "administracion", nombre: "Horas Extras", icono: "Timer", color: "#FF9500", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "tipoHora", etiqueta: "Tipo", tipo: "lista", requerido: true,
+            opciones: ["Extra diurna (25 %)", "Extra nocturna (75 %)", "Recargo nocturno (35 %)", "Dominical o festivo (75 %)", "Extra dominical diurna (100 %)", "Extra dominical nocturna (150 %)"] },
+          { clave: "horaInicio", etiqueta: "Hora de inicio", tipo: "hora" },
+          { clave: "horaFin", etiqueta: "Hora de fin", tipo: "hora" },
+          { clave: "cantidad", etiqueta: "Cantidad de horas", tipo: "numero", metrica: true, horasDe: ["horaInicio", "horaFin"] },
+          { clave: "autorizadoPor", etiqueta: "Autorizado por", tipo: "texto" },
+          { clave: "motivo", etiqueta: "Motivo", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoHora", "cantidad", "autorizadoPor"],
+      },
+      {
+        clave: "seguridadSocial", seccion: "administracion", nombre: "Seguridad Social", icono: "ShieldHalf", color: "#5E5CE6", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha", tipo: "fecha", requerido: true },
+          { clave: "novedad", etiqueta: "Novedad", tipo: "lista", requerido: true, opciones: ["Afiliación", "Retiro", "Traslado de EPS", "Traslado de pensión", "Cambio de nivel de riesgo ARL", "Afiliación de beneficiarios", "Pago PILA"] },
+          { clave: "entidad", etiqueta: "Entidad", tipo: "texto" },
+          { clave: "numeroRadicado", etiqueta: "N.º de radicado", tipo: "texto" },
+          { clave: "valor", etiqueta: "Valor", tipo: "numero", metrica: true },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["En trámite", "Aprobada", "Rechazada"] },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "novedad", "entidad", "estado"],
+      },
+      {
+        clave: "contratos", seccion: "administracion", nombre: "Contratos", icono: "FilePen", color: "#0A5CC2", porTrabajador: true,
+        campos: [
+          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+          { clave: "tipoContrato", etiqueta: "Tipo de contrato", tipo: "lista", requerido: true, opciones: ["Término indefinido", "Término fijo", "Obra o labor", "Aprendizaje", "Prestación de servicios"] },
+          { clave: "cargo", etiqueta: "Cargo", tipo: "texto" },
+          { clave: "salario", etiqueta: "Salario", tipo: "numero" },
+          { clave: "fechaFin", etiqueta: "Fecha de terminación", tipo: "fecha", alerta: true },
+          { clave: "prorroga", etiqueta: "Prórroga", tipo: "lista", opciones: ["Ninguna", "Primera", "Segunda", "Tercera", "Automática anual"] },
+          { clave: "preaviso", etiqueta: "¿Se envió preaviso (30 días)?", tipo: "si_no" },
+          { clave: "estado", etiqueta: "Estado", tipo: "lista", opciones: ["Vigente", "Renovado", "Terminado"] },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "tipoContrato", "fechaFin", "estado"],
+      },
     ],
   },
   {
@@ -242,6 +531,14 @@ export const CAMPOS_TRABAJADOR = [
     { clave: "caja", etiqueta: "Caja de compensación", tipo: "texto" },
     { clave: "cesantias", etiqueta: "Fondo de cesantías", tipo: "texto" },
   ]},
+  { grupo: "Perfil sociodemográfico", campos: [
+    { clave: "estadoCivil", etiqueta: "Estado civil", tipo: "lista", opciones: ["Soltero(a)", "Casado(a)", "Unión libre", "Separado(a)", "Viudo(a)"] },
+    { clave: "escolaridad", etiqueta: "Nivel de escolaridad", tipo: "lista", opciones: ["Primaria", "Bachiller", "Técnico", "Tecnólogo", "Profesional", "Especialización", "Maestría o más"] },
+    { clave: "estrato", etiqueta: "Estrato", tipo: "lista", opciones: ["1", "2", "3", "4", "5", "6"] },
+    { clave: "tipoVivienda", etiqueta: "Vivienda", tipo: "lista", opciones: ["Propia", "Arrendada", "Familiar"] },
+    { clave: "personasACargo", etiqueta: "Personas a cargo", tipo: "numero" },
+    { clave: "municipio", etiqueta: "Municipio de residencia", tipo: "texto" },
+  ]},
   { grupo: "Conducción (PESV)", campos: [
     { clave: "esConductor", etiqueta: "¿Conduce vehículos para la empresa?", tipo: "si_no" },
     { clave: "licencia", etiqueta: "N.º de licencia", tipo: "texto" },
@@ -256,6 +553,9 @@ export const TIPOS_INFORME = [
   { clave: "areas", nombre: "Informe por áreas" },
   { clave: "general", nombre: "Informe general de trabajadores" },
 ];
+
+// Sección del menú de cada submódulo
+export const seccionDe = (s) => s.seccion || "modulos";
 
 export const getModulo = (clave) => MODULOS.find((m) => m.clave === clave);
 export const getSubmodulo = (mod, sub) => getModulo(mod)?.submodulos.find((s) => s.clave === sub);

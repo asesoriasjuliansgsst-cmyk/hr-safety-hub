@@ -1,14 +1,17 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { House, Users, LayoutGrid, FileChartColumn, Building2, Settings, LogOut, KeyRound, ChevronDown, ArrowLeftRight, Gauge, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert } from "lucide-react";
+import {
+  LayoutGrid, ChartLine, ChartColumn, UsersRound, FileText, Cake, Users, Lock, Building2, Settings, LogOut, ArrowLeftRight,
+  Menu, UserPlus, RefreshCw, Bell, Power, WifiOff, Cloud, CloudUpload, HardDrive, TriangleAlert,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth, empresaBloqueada } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
-import { MODULOS, getModulo } from "@/lib/modules";
+import { getModulo, seccionDe } from "@/lib/modules";
 import { modoNube } from "@/lib/nube";
-import { Tile } from "./ui";
+import { Icono } from "./ui";
+import { Notificaciones, useNotificaciones } from "./Notificaciones";
 
 export const COLOR_CORPORATIVO = "#0A5CC2";
 
@@ -40,84 +43,102 @@ export function LogoEmpresa({ empresa, size = 40 }) {
   return <span className="logo-ph" style={{ width: size, height: size, fontSize: size * 0.42, background: empresa?.color || undefined }}>{(empresa?.nombre || "S")[0]}</span>;
 }
 
-const Enlace = ({ to, icono, color, children, end }) => (
-  <NavLink to={to} end={end} className={({ isActive }) => "side-link" + (isActive ? " activo" : "")}>
-    <Tile color={color}>{icono}</Tile>
-    {children}
-  </NavLink>
-);
+const nombreSis = (m) => (m?.clave === "rrhh" ? "Recursos Humanos" : m?.nombre || "");
 
-const SECCIONES = { "": "Inicio", trabajadores: "Trabajadores", modulos: "Módulos", informes: "Informes", admin: "Administración", ajustes: "Ajustes" };
-const SUB_ADMIN = { empresas: "Empresas y permisos", usuarios: "Usuarios y contraseñas" };
-function useMigas() {
+// Páginas fijas de la sección PRINCIPAL de cada sistema
+const PAGINAS = {
+  historial: { nombre: "Historial / Monitoreo", icono: <ChartLine size={20} />, desc: "Movimientos registrados en el sistema" },
+  indicadores: { nombre: "Indicadores", icono: <ChartColumn size={20} />, desc: "Indicadores de gestión por periodo" },
+  perfil: { nombre: "Perfil Sociodemográfico", icono: <UsersRound size={20} />, desc: "Caracterización de la población trabajadora" },
+  cumpleanos: { nombre: "Cumpleaños", icono: <Cake size={20} />, desc: "Cumpleaños de los trabajadores" },
+};
+
+// Título y subtítulo de la página actual (barra superior)
+function useTitulo(sistema) {
   const { pathname } = useLocation();
-  const partes = pathname.split("/").filter(Boolean);
-  if (partes[0] === "m") {
-    const m = getModulo(partes[1]);
-    const s = m?.submodulos.find((x) => x.clave === partes[2]);
-    return [m?.nombre, s?.nombre].filter(Boolean);
+  const p = pathname.split("/").filter(Boolean);
+  const m = getModulo(p[1]);
+  if (p[0] === "m" && m) {
+    if (!p[2]) return ["Estado General", `Panorama consolidado · ${nombreSis(m)}`];
+    if (p[2] === "p") return [PAGINAS[p[3]]?.nombre || "", PAGINAS[p[3]]?.desc || ""];
+    const s = m.submodulos.find((x) => x.clave === p[2]);
+    return [s?.nombre || "", nombreSis(m)];
   }
-  if (partes[0] === "admin") return ["Administración", SUB_ADMIN[partes[1]]].filter(Boolean);
-  return [SECCIONES[partes[0] || ""] || ""];
+  const fijos = {
+    "": ["Inicio", nombreSis(getModulo(sistema))], trabajadores: ["Trabajadores", "Hojas de vida y buscador"], informes: ["Reportes", "Informes por módulo, trabajador y área"],
+    modulos: ["Módulos", "Sistemas habilitados"], ajustes: ["Ajustes", "Cuenta, apariencia y copias de seguridad"],
+  };
+  if (p[0] === "admin") return p[1] === "usuarios" ? ["Usuarios", "Usuarios y contraseñas"] : ["Empresas y permisos", "Administración"];
+  return fijos[p[0] || ""] || ["", ""];
 }
 
 function Indicador({ enLinea }) {
   const { pendientes, error } = useEstadoNube();
-  if (error) return <span className="estado-sinc rojo" title={error}><TriangleAlert size={14} />{error}</span>;
-  if (!modoNube) return <span className="estado-sinc"><HardDrive size={14} />Local</span>;
-  if (!enLinea) return <span className="estado-sinc naranja"><WifiOff size={14} />Sin conexión{pendientes ? ` · ${pendientes} por subir` : ""}</span>;
-  if (pendientes) return <span className="estado-sinc azul"><CloudUpload size={14} />Sincronizando…</span>;
-  return <span className="estado-sinc verde"><Cloud size={14} />Guardado en la nube</span>;
+  if (error) return <span className="estado-sinc rojo" title={error}><TriangleAlert size={14} /><span className="estado-txt">{error}</span></span>;
+  if (!modoNube) return <span className="estado-sinc" title="Datos guardados en este equipo"><HardDrive size={14} /><span className="estado-txt">Local</span></span>;
+  if (!enLinea) return <span className="estado-sinc naranja" title="Sin conexión"><WifiOff size={14} /><span className="estado-txt">Sin conexión{pendientes ? ` · ${pendientes} por subir` : ""}</span></span>;
+  if (pendientes) return <span className="estado-sinc azul" title="Sincronizando"><CloudUpload size={14} /><span className="estado-txt">Sincronizando…</span></span>;
+  return <span className="estado-sinc verde" title="Guardado en la nube"><Cloud size={14} /><span className="estado-txt">En la nube</span></span>;
 }
 
-// Menú desplegable: cada sistema con sus submódulos. El sistema elegido aparece primero y abierto.
-function MenuModulos() {
-  const { puedeVer, sistema } = useAuth();
-  const { pathname } = useLocation();
-  const visibles = MODULOS.filter((m) => puedeVer(m.clave));
-  const ordenados = [...visibles.filter((m) => m.clave === sistema), ...visibles.filter((m) => m.clave !== sistema)];
-  const actual = pathname.split("/")[1] === "m" ? pathname.split("/")[2] : null;
-  const [abiertos, setAbiertos] = useState(() => new Set([sistema].filter(Boolean)));
-  useEffect(() => { if (actual) setAbiertos((a) => (a.has(actual) ? a : new Set([...a, actual]))); }, [actual]);
-  const alternar = (k) => setAbiertos((a) => { const n = new Set(a); n.has(k) ? n.delete(k) : n.add(k); return n; });
+const Item = ({ to, icono, children, end }) => (
+  <NavLink to={to} end={end} className={({ isActive }) => "nav-item" + (isActive ? " activo" : "")}>
+    <span className="nav-ico">{icono}</span><span className="nav-txt">{children}</span>
+  </NavLink>
+);
 
-  return ordenados.map((m) => {
-    const abierto = abiertos.has(m.clave);
-    return (
-      <div key={m.clave} className={"acordeon" + (abierto ? " abierto" : "") + (m.clave === sistema ? " principal" : "")}>
-        <button className={"side-link acordeon-cab" + (actual === m.clave ? " dentro" : "")} onClick={() => alternar(m.clave)} aria-expanded={abierto}>
-          <Tile icono={m.icono} color={m.color} />
-          <span style={{ flex: 1, textAlign: "left" }}>{m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}</span>
-          <ChevronDown size={17} className="acordeon-flecha" />
-        </button>
-        {abierto && (
-          <div className="acordeon-cuerpo">
-            <NavLink end to={`/m/${m.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
-              <Gauge size={15} />Resumen del sistema
-            </NavLink>
-            {m.submodulos.length === 0 && <div className="side-sub" style={{ opacity: .6, cursor: "default" }}>Aún sin módulos</div>}
-            {m.submodulos.filter((s) => puedeVer(m.clave, s.clave)).map((s) => (
-              <NavLink key={s.clave} to={`/m/${m.clave}/${s.clave}`} className={({ isActive }) => "side-sub" + (isActive ? " activo" : "")}>
-                <span className="side-sub-punto" style={{ background: s.color }} />{s.nombre}
-              </NavLink>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  });
+// Menú lateral por secciones: PRINCIPAL, MÓDULOS y ADMINISTRACIÓN
+function Menu_({ sistema }) {
+  const { puedeVer, esSuper } = useAuth();
+  const m = getModulo(sistema);
+  if (!m) return null;
+  const subs = m.submodulos.filter((s) => puedeVer(m.clave, s.clave));
+  const de = (sec) => subs.filter((s) => seccionDe(s) === sec);
+  const sub = (s) => <Item key={s.clave} to={`/m/${m.clave}/${s.clave}`} icono={<Icono nombre={s.icono} size={20} />}>{s.nombre}</Item>;
+  const pag = (k) => <Item key={k} to={`/m/${m.clave}/p/${k}`} icono={PAGINAS[k].icono}>{PAGINAS[k].nombre}</Item>;
+  return (
+    <>
+      <div className="nav-sec">Principal</div>
+      <Item to={`/m/${m.clave}`} end icono={<LayoutGrid size={20} />}>Estado General</Item>
+      {pag("historial")}
+      {pag("indicadores")}
+      {pag("perfil")}
+      <Item to="/informes" icono={<FileText size={20} />}>Reportes</Item>
+      {de("principal").map(sub)}
+      {pag("cumpleanos")}
+
+      <div className="nav-sec">Módulos</div>
+      {de("modulos").length ? de("modulos").map(sub) : <div className="nav-vacio">Aún sin módulos</div>}
+
+      <div className="nav-sec">Administración</div>
+      {de("administracion").map(sub)}
+      <Item to="/trabajadores" icono={<Users size={20} />}>Trabajadores</Item>
+      {esSuper && <Item to="/admin/usuarios" icono={<Lock size={20} />}>Usuarios</Item>}
+      {esSuper && <Item to="/admin/empresas" icono={<Building2 size={20} />}>Empresas y permisos</Item>}
+    </>
+  );
 }
 
 export default function Shell({ children }) {
-  const { usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, logout, sistema, elegirSistema } = useAuth();
+  const { usuario, esSuper, empresa, empresaId, elegirEmpresa, logout, sistema, elegirSistema, puedeEditar } = useAuth();
   const navegar = useNavigate();
-  const modSistema = getModulo(sistema);
   const empresas = useLiveQuery(() => (esSuper ? db.empresas.orderBy("nombre").toArray() : []), [esSuper], []);
   const marca = useMarca();
   const enLinea = useEnLinea();
   const loc = useLocation();
-  const migas = useMigas();
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  const [titulo, subtitulo] = useTitulo(sistema);
+  const notif = useNotificaciones();
+  const [verNotif, setVerNotif] = useState(false);
+  const [menuMovil, setMenuMovil] = useState(false);
+  const [colapsado, setColapsado] = useState(() => { try { return localStorage.getItem("menuColapsado") === "1"; } catch { return false; } });
+  const [girando, setGirando] = useState(false);
+
+  useEffect(() => { window.scrollTo(0, 0); setMenuMovil(false); }, [loc.pathname]);
+
+  // Si se abre un módulo de otro sistema (por ejemplo desde un enlace), el menú cambia a ese sistema
+  const { puedeVer } = useAuth();
+  const sisRuta = loc.pathname.startsWith("/m/") ? loc.pathname.split("/")[2] : null;
+  useEffect(() => { if (sisRuta && sisRuta !== sistema && getModulo(sisRuta) && puedeVer(sisRuta)) elegirSistema(sisRuta); }, [sisRuta, sistema, puedeVer, elegirSistema]);
 
   // Color corporativo de la empresa activa
   useEffect(() => {
@@ -125,6 +146,15 @@ export default function Shell({ children }) {
     document.documentElement.style.setProperty("--azul", c);
     document.documentElement.style.setProperty("--acento", c);
   }, [empresa?.color]);
+
+  function alternarMenu() {
+    if (window.matchMedia("(max-width: 1024px)").matches) return setMenuMovil((v) => !v);
+    setColapsado((v) => { try { localStorage.setItem("menuColapsado", v ? "0" : "1"); } catch { /* */ } return !v; });
+  }
+  function actualizar() {
+    setGirando(true);
+    setTimeout(() => window.location.reload(), 350);
+  }
 
   const rol = esSuper ? "Administrador" : usuario?.rol === "editor" ? "Editor" : "Consulta";
   const selector = (
@@ -135,84 +165,63 @@ export default function Shell({ children }) {
   );
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
+    <div className={"shell" + (colapsado ? " colapsado" : "") + (menuMovil ? " menu-abierto" : "")}>
+      <div className="nav-fondo" onClick={() => setMenuMovil(false)} />
+      <aside className="sidebar" aria-label="Menú principal">
         <div className="side-logo"><img src={marca.logo} alt={marca.nombre} /></div>
 
         <div className="side-empresa">
           <div className="fila-flex" style={{ flexWrap: "nowrap" }}>
-            <LogoEmpresa empresa={empresa} size={38} />
+            <LogoEmpresa empresa={empresa} size={36} />
             <div style={{ minWidth: 0 }}>
               <div className="side-empresa-nombre">{empresa?.nombre || "Sin empresa seleccionada"}</div>
               <div className="side-empresa-nit">{empresa?.nit ? `NIT ${empresa.nit}` : esSuper ? "Elija una empresa" : ""}</div>
             </div>
           </div>
           {esSuper && selector}
+          <button className="side-sistema" onClick={() => { elegirSistema(null); navegar("/"); }} title="Cambiar de sistema">
+            <Icono nombre={getModulo(sistema)?.icono} size={16} /><span>{nombreSis(getModulo(sistema))}</span><ArrowLeftRight size={15} />
+          </button>
         </div>
 
-        <div className="side-sec">General</div>
-        <Enlace to="/" end color="#0A84FF" icono={<House size={17} />}>Inicio</Enlace>
-        <Enlace to="/trabajadores" color="#5856D6" icono={<Users size={17} />}>Trabajadores</Enlace>
-
-        <div className="side-sec">Sistemas de gestión</div>
-        <MenuModulos />
-        <Enlace to="/informes" color="#FF2D55" icono={<FileChartColumn size={17} />}>Informes</Enlace>
-
-        {esSuper && (<>
-          <div className="side-sec">Administración</div>
-          <Enlace to="/admin/empresas" color="#8E8E93" icono={<Building2 size={17} />}>Empresas y permisos</Enlace>
-          <Enlace to="/admin/usuarios" color="#5856D6" icono={<KeyRound size={17} />}>Usuarios y contraseñas</Enlace>
-        </>)}
+        <nav className="nav"><Menu_ sistema={sistema} /></nav>
 
         <div className="side-pie">
-          <Enlace to="/ajustes" color="#8E8E93" icono={<Settings size={17} />}>Ajustes</Enlace>
-          <button className="side-link" style={{ border: 0, background: "none", width: "100%" }} onClick={logout}>
-            <Tile color="#FF3B30"><LogOut size={16} /></Tile>Cerrar sesión
-          </button>
+          <Item to="/ajustes" icono={<Settings size={20} />}>Ajustes</Item>
+          <button className="nav-item" onClick={logout}><span className="nav-ico"><LogOut size={20} /></span><span className="nav-txt">Cerrar sesión</span></button>
           <div className="side-copy">© {marca.nombre} · Datos protegidos (Ley 1581/2012)</div>
         </div>
       </aside>
 
       <div className="principal">
         <header className="topbar no-imprimir">
-          <div className="migas">
-            <span className="migas-emp">{empresa?.nombre || marca.nombre}</span>
-            {migas.filter(Boolean).map((m) => <span key={m}><span className="migas-sep">/</span>{m}</span>)}
+          <button className="tb-menu" onClick={alternarMenu} aria-label="Mostrar u ocultar el menú"><Menu size={26} /></button>
+          <div className="tb-titulo">
+            <h1>{titulo}</h1>
+            <div>{subtitulo}</div>
           </div>
           <div className="topbar-der">
-            {modSistema && (
-              <button className="sistema-chip" onClick={() => { elegirSistema(null); navegar("/"); }} title="Cambiar de sistema">
-                <Tile icono={modSistema.icono} color={modSistema.color} />
-                <span>{modSistema.clave === "rrhh" ? "Recursos Humanos" : modSistema.nombre}</span>
-                <ArrowLeftRight size={15} />
-              </button>
-            )}
             <Indicador enLinea={enLinea} />
-            <div className="usuario-chip">
-              <span className="usuario-ini">{(usuario?.nombre || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
-              <div className="usuario-txt"><div>{usuario?.nombre}</div><div className="muted">{rol}</div></div>
-            </div>
+            {puedeEditar && <button className="tb-btn oscuro" onClick={() => navegar("/trabajadores?nuevo=1")} title="Nuevo trabajador" aria-label="Nuevo trabajador"><UserPlus size={20} /></button>}
+            <button className="tb-btn oscuro" onClick={actualizar} title="Actualizar" aria-label="Actualizar"><RefreshCw size={20} className={girando ? "girar" : ""} /></button>
+            <button className="tb-btn claro" onClick={() => setVerNotif(true)} title="Notificaciones" aria-label={`Notificaciones (${notif.alertas.length})`}>
+              <Bell size={20} />{notif.alertas.length > 0 && <span className="tb-badge">{notif.alertas.length > 99 ? "99+" : notif.alertas.length}</span>}
+            </button>
+            <button className="tb-avatar" onClick={() => navegar("/ajustes")} title={`${usuario?.nombre || ""} · ${rol}`} aria-label="Mi cuenta">
+              {(usuario?.nombre || "?")[0].toUpperCase()}
+            </button>
+            <button className="tb-btn rojo" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión"><Power size={20} /></button>
           </div>
         </header>
 
         <main className="contenido">
-          {esSuper && <div className="no-imprimir mostrar-movil" style={{ marginBottom: 12 }}>{selector}</div>}
           {children}
           <footer className="pie-app no-imprimir">
             © {new Date().getFullYear()} {marca.nombre} · Asesorías y Consultorías · Datos protegidos (Ley 1581/2012)
           </footer>
         </main>
       </div>
-
-      <nav className="tabbar no-imprimir">
-        <NavLink to="/" end className={({ isActive }) => (isActive ? "activo" : "")}><House size={24} />Inicio</NavLink>
-        <NavLink to="/trabajadores" className={({ isActive }) => (isActive ? "activo" : "")}><Users size={24} />Personal</NavLink>
-        <NavLink to={sistema ? `/m/${sistema}` : "/modulos"} className={() => (loc.pathname.startsWith("/m") ? "activo" : "")}><LayoutGrid size={24} />{modSistema ? (modSistema.clave === "rrhh" ? "RRHH" : modSistema.nombre) : "Módulos"}</NavLink>
-        <NavLink to="/informes" className={({ isActive }) => (isActive ? "activo" : "")}><FileChartColumn size={24} />Informes</NavLink>
-        <NavLink to={esSuper ? "/admin/empresas" : "/ajustes"} className={() => (loc.pathname.startsWith("/admin") || loc.pathname.startsWith("/ajustes") ? "activo" : "")}>
-          {esSuper ? <Building2 size={24} /> : <Settings size={24} />}{esSuper ? "Empresas" : "Ajustes"}
-        </NavLink>
-      </nav>
+      {verNotif && <Notificaciones datos={notif} onCerrar={() => setVerNotif(false)} />}
     </div>
   );
 }

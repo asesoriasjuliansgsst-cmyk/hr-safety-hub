@@ -3,9 +3,9 @@ import { AuthProvider, useAuth, empresaBloqueada } from "@/lib/auth";
 import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
 import { ConfiguracionInicial, Login, Suspendida, SinAcceso } from "@/pages/Acceso";
-import Inicio from "@/pages/Inicio";
+import { EstadoGeneral, Historial, Indicadores, PerfilSociodemografico, Cumpleanos } from "@/pages/Paneles";
 import Trabajadores, { TrabajadorDetalle } from "@/pages/Trabajadores";
-import { ListaModulos, Modulo, Submodulo } from "@/pages/Modulos";
+import { ListaModulos, Submodulo } from "@/pages/Modulos";
 import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGeneral } from "@/pages/Informes";
 import Empresas, { EmpresaDetalle } from "@/pages/Admin";
 import Ajustes from "@/pages/Ajustes";
@@ -30,11 +30,15 @@ function Pantallas() {
   return (
     <Shell>
       <Routes key={empresaId || "sin"}>
-        <Route path="/" element={<Inicio />} />
+        <Route path="/" element={<Navigate to={`/m/${sistema}`} replace />} />
         <Route path="/trabajadores" element={<Trabajadores />} />
         <Route path="/trabajadores/:id" element={<ConClave C={TrabajadorDetalle} p="id" />} />
         <Route path="/modulos" element={<ListaModulos />} />
-        <Route path="/m/:mod" element={<Modulo />} />
+        <Route path="/m/:mod" element={<ConClave C={EstadoGeneral} p="mod" />} />
+        <Route path="/m/:mod/p/historial" element={<ConClave C={Historial} p="mod" />} />
+        <Route path="/m/:mod/p/indicadores" element={<ConClave C={Indicadores} p="mod" />} />
+        <Route path="/m/:mod/p/perfil" element={<ConClave C={PerfilSociodemografico} p="mod" />} />
+        <Route path="/m/:mod/p/cumpleanos" element={<ConClave C={Cumpleanos} p="mod" />} />
         <Route path="/m/:mod/:sub" element={<ConClave C={Submodulo} p="sub" />} />
         <Route path="/informes" element={<Informes />} />
         <Route path="/informes/modulo" element={<InformeModulo />} />
