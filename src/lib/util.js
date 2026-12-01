@@ -165,3 +165,27 @@ export function festivosColombia(y) {
   return r;
 }
 export const esFestivo = (iso) => (iso ? festivosColombia(Number(iso.slice(0, 4)))[iso] || null : null);
+
+// Días hábiles entre dos fechas (lunes a sábado, sin domingos ni festivos)
+export function diasHabilesEntre(inicio, fin) {
+  return fechasEntre(inicio, fin).filter((f) => aFecha(f).getDay() !== 0 && !esFestivo(f)).length;
+}
+
+// Edad en años cumplidos
+export function edad(iso, hoy = new Date()) {
+  if (!iso) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  let e = hoy.getFullYear() - y;
+  if (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d)) e--;
+  return e >= 0 && e < 120 ? e : null;
+}
+
+// Días que faltan para el próximo cumpleaños (0 = hoy)
+export function diasParaCumple(iso, hoy = new Date()) {
+  if (!iso) return null;
+  const [, m, d] = iso.split("-").map(Number);
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  let c = new Date(h.getFullYear(), m - 1, d);
+  if (c < h) c = new Date(h.getFullYear() + 1, m - 1, d);
+  return Math.round((c - h) / 86400000);
+}

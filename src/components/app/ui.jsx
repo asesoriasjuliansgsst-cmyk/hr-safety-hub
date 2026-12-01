@@ -5,7 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
   Wrench, Users, FilePenLine, TreePalm, Clock, Star, Gavel, Shirt, CarFront, Car, ClipboardList, OctagonAlert,
-  X, ChevronRight, Search, Printer, FileSpreadsheet, CheckCircle2, Inbox,
+  X, ChevronRight, Search, Plane, ClipboardPlus, ShieldPlus, HandHeart, MoveDiagonal, Heart, FileHeart, Package, Presentation, NotebookPen, Scale, Wallet, Timer, ShieldHalf, FilePen, Cake, LayoutGrid, ChartLine, ChartColumn, UsersRound, FileText, Lock,
+  Printer, FileSpreadsheet, CheckCircle2, Inbox,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
@@ -14,6 +15,7 @@ import { MESES, normalizar, nombreTrabajador, iniciales } from "@/lib/util";
 const ICONOS = {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
   Wrench, Users, FilePenLine, TreePalm, Clock, Star, Gavel, Shirt, CarFront, Car, ClipboardList, OctagonAlert,
+  Plane, ClipboardPlus, ShieldPlus, HandHeart, MoveDiagonal, Heart, FileHeart, Package, Presentation, NotebookPen, Scale, Wallet, Timer, ShieldHalf, FilePen, Cake, LayoutGrid, ChartLine, ChartColumn, UsersRound, FileText, Lock,
 };
 
 export function Icono({ nombre, size = 18, ...p }) {

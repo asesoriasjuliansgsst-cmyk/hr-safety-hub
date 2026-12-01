@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Upload, Download, ChevronLeft, Pencil, FileText, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -23,7 +23,10 @@ export default function Trabajadores() {
   const [q, setQ] = useState("");
   const [area, setArea] = useState("");
   const [estado, setEstado] = useState("vigentes");
-  const [nuevo, setNuevo] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [nuevo, setNuevoEstado] = useState(params.get("nuevo") === "1");
+  const setNuevo = (v) => { setNuevoEstado(v); if (!v && params.get("nuevo")) setParams({}, { replace: true }); };
+  useEffect(() => { if (params.get("nuevo") === "1") setNuevoEstado(true); }, [params]);
 
   const lista = useMemo(() => {
     const n = normalizar(q);

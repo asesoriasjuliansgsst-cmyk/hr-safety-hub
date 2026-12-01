@@ -182,18 +182,18 @@ export function InformeModulo() {
 
 // ---------- Resumen por trabajador (usado en ejecutivo y general) ----------
 function resumenTrabajador(regs) {
-  const de = (tipo) => regs.filter((r) => r.tipo === tipo);
-  const ultimoExamen = de("examenes").sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0];
+  const de = (...tipos) => regs.filter((r) => tipos.includes(r.tipo));
+  const ultimoExamen = de("examenes", "examenesOcupacionales").sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0];
   const desemp = de("desempeno");
   return {
-    accidentes: de("accidentes").filter((r) => r.datos.tipoEvento !== "Incidente").length,
-    incidentes: de("accidentes").filter((r) => r.datos.tipoEvento === "Incidente").length,
-    diasIncapacidad: sumar(de("accidentes"), "diasIncapacidad"),
-    diasAusencia: sumar(de("ausentismo"), "dias"),
-    capacitaciones: de("capacitaciones").length,
-    horasCapacitacion: sumar(de("capacitaciones"), "horas"),
+    accidentes: de("accidentes", "accidentesTrabajo").filter((r) => r.datos.tipoEvento !== "Incidente").length,
+    incidentes: de("accidentes", "accidentesTrabajo").filter((r) => r.datos.tipoEvento === "Incidente").length,
+    diasIncapacidad: sumar(de("accidentes", "accidentesTrabajo"), "diasIncapacidad") + sumar(de("incapacidades"), "dias"),
+    diasAusencia: sumar(de("ausentismo", "ausencias"), "dias"),
+    capacitaciones: de("capacitaciones", "formacion", "induccion").length,
+    horasCapacitacion: sumar(de("capacitaciones", "formacion", "induccion"), "horas"),
     examen: ultimoExamen,
-    epp: sumar(de("epp"), "cantidad") || de("epp").length,
+    epp: sumar(de("epp", "dotacion"), "cantidad") || de("epp", "dotacion").length,
     diasVacaciones: sumar(de("vacaciones"), "dias"),
     horasPermiso: sumar(de("permisos"), "horas"),
     desempeno: desemp.length ? desemp.reduce((s, r) => s + (Number(r.datos.puntaje) || 0), 0) / desemp.length : null,
