@@ -266,6 +266,7 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
     <div className={"campo" + (def.largo || def.tipo === "trabajador" ? " ancho" : "")}>
       <label htmlFor={id}>{def.etiqueta}{def.requerido ? " *" : ""}</label>
       {control}
+      {def.ayuda && <div className="campo-ayuda">{def.ayuda}</div>}
     </div>
   );
 }

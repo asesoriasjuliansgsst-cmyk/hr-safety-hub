@@ -189,3 +189,36 @@ export function diasParaCumple(iso, hoy = new Date()) {
   if (c < h) c = new Date(h.getFullYear() + 1, m - 1, d);
   return Math.round((c - h) / 86400000);
 }
+
+// ---------- Horas de ausencia según la jornada del trabajador ----------
+// Jornada por defecto si el trabajador no la tiene en su hoja de vida
+export const JORNADA_DEFECTO = { jornadaEntrada: "08:00", jornadaSalida: "17:00", almuerzoInicio: "12:00", almuerzoFin: "13:00" };
+const aMin = (h) => { if (!h) return null; const [a, b] = h.split(":").map(Number); return a * 60 + (b || 0); };
+const solape = (a1, a2, b1, b2) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
+
+// Calcula las horas que el trabajador estuvo ausente dentro de su jornada:
+// - Sin horas de ausencia: cuenta la jornada completa de cada día.
+// - Primer día: desde la hora en que se ausentó. Último día: hasta la hora en que regresó.
+// - Se descuenta el almuerzo y no se cuentan domingos ni festivos.
+export function horasAusencia(d) {
+  if (!d?.fecha) return null;
+  const ent = aMin(d.jornadaEntrada || JORNADA_DEFECTO.jornadaEntrada);
+  const sal = aMin(d.jornadaSalida || JORNADA_DEFECTO.jornadaSalida);
+  if (ent === null || sal === null || sal <= ent) return null;
+  const aIni = aMin(d.almuerzoInicio), aFin = aMin(d.almuerzoFin);
+  const fin = d.fechaFin && d.fechaFin >= d.fecha ? d.fechaFin : d.fecha;
+  const todas = fechasEntre(d.fecha, fin);
+  let laborables = todas.filter((f) => aFecha(f).getDay() !== 0 && !esFestivo(f));
+  if (!laborables.length && todas.length === 1) laborables = todas; // ausencia en un día no laboral
+  let total = 0;
+  for (const f of laborables) {
+    let ini = ent, ter = sal;
+    if (f === d.fecha && d.horaInicio) ini = Math.max(ent, aMin(d.horaInicio));
+    if (f === fin && d.horaFin) ter = Math.min(sal, aMin(d.horaFin));
+    if (ter <= ini) continue;
+    let m = ter - ini;
+    if (aIni !== null && aFin !== null && aFin > aIni) m -= solape(ini, ter, aIni, aFin);
+    total += Math.max(0, m);
+  }
+  return Math.round((total / 60) * 100) / 100;
+}
