@@ -12,6 +12,8 @@
 //                        (por defecto) o "administracion".
 //  - "diasDe" / "diasHabiles" / "horasDe" -> el número se calcula solo
 //                        a partir de dos fechas u horas del formulario.
+//  - "calculo: 'horasAusencia'" -> horas ausentes según la jornada del
+//                        trabajador ("jornada: true" se llena desde su hoja de vida).
 // =====================================================================
 
 export const MODULOS = [
@@ -218,9 +220,13 @@ export const MODULOS = [
           { clave: "tipoAusencia", etiqueta: "Tipo de ausencia", tipo: "lista", requerido: true,
             opciones: ["Enfermedad general", "Cita médica", "Permiso remunerado", "Permiso no remunerado", "Licencia de luto", "Licencia de maternidad", "Licencia de paternidad", "Licencia por matrimonio", "Calamidad doméstica", "Diligencia judicial", "Falta injustificada", "Suspensión", "Otro"] },
           { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"] },
-          { clave: "horaInicio", etiqueta: "Hora de salida", tipo: "hora" },
-          { clave: "horaFin", etiqueta: "Hora de regreso", tipo: "hora" },
-          { clave: "horas", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true },
+          { clave: "jornadaEntrada", etiqueta: "Hora de ingreso del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
+          { clave: "jornadaSalida", etiqueta: "Hora de salida del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
+          { clave: "almuerzoInicio", etiqueta: "Inicio del almuerzo", tipo: "hora", jornada: true },
+          { clave: "almuerzoFin", etiqueta: "Fin del almuerzo", tipo: "hora", jornada: true },
+          { clave: "horaInicio", etiqueta: "Hora en que se ausentó", tipo: "hora", ayuda: "Vacío = desde el ingreso" },
+          { clave: "horaFin", etiqueta: "Hora en que regresó", tipo: "hora", ayuda: "Vacío = hasta la salida" },
+          { clave: "horas", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true, calculo: "horasAusencia", ayuda: "Se calculan solas según la jornada" },
           { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
         ],
@@ -530,6 +536,12 @@ export const CAMPOS_TRABAJADOR = [
     { clave: "nivelRiesgo", etiqueta: "Nivel de riesgo ARL", tipo: "lista", opciones: ["I", "II", "III", "IV", "V"] },
     { clave: "caja", etiqueta: "Caja de compensación", tipo: "texto" },
     { clave: "cesantias", etiqueta: "Fondo de cesantías", tipo: "texto" },
+  ]},
+  { grupo: "Jornada laboral", campos: [
+    { clave: "jornadaEntrada", etiqueta: "Hora de ingreso", tipo: "hora" },
+    { clave: "jornadaSalida", etiqueta: "Hora de salida", tipo: "hora" },
+    { clave: "almuerzoInicio", etiqueta: "Inicio del almuerzo", tipo: "hora" },
+    { clave: "almuerzoFin", etiqueta: "Fin del almuerzo", tipo: "hora" },
   ]},
   { grupo: "Perfil sociodemográfico", campos: [
     { clave: "estadoCivil", etiqueta: "Estado civil", tipo: "lista", opciones: ["Soltero(a)", "Casado(a)", "Unión libre", "Separado(a)", "Viudo(a)"] },

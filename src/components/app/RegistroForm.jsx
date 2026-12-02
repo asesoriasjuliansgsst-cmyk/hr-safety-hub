@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO } from "@/lib/util";
 import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -32,9 +32,33 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
           if (!n[b] || n[b] >= n[a]) n[c.clave] = c.diasHabiles ? diasHabilesEntre(n[a], n[b]) : diasEntre(n[a], n[b]);
         }
       }
-      return n;
+      return recalcular(n);
     });
   }
+
+  // Campos calculados con fórmula (por ejemplo, horas de ausencia según la jornada)
+  function recalcular(n) {
+    for (const c of sub.campos) {
+      if (c.calculo === "horasAusencia") { const h = horasAusencia(n); if (h !== null) n[c.clave] = h; }
+    }
+    return n;
+  }
+
+  // Al elegir el trabajador se copia su jornada (ingreso, salida y almuerzo) de la hoja de vida
+  const camposJornada = sub.campos.filter((c) => c.jornada);
+  useEffect(() => {
+    if (!camposJornada.length || soloLectura) return;
+    const t = trabajadores.find((x) => x.id === tId);
+    if (!t && trabajadores.length === 0) return;
+    setDatos((d) => {
+      const n = { ...d };
+      for (const c of camposJornada) {
+        if (registro && d[c.clave]) continue; // al editar se respeta lo guardado
+        n[c.clave] = t?.[c.clave] || (registro ? d[c.clave] : "") || JORNADA_DEFECTO[c.clave] || "";
+      }
+      return recalcular(n);
+    });
+  }, [tId, trabajadores.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function guardar(e) {
     e.preventDefault();
