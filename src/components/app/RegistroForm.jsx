@@ -3,7 +3,7 @@ import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck } from "lucide-r
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia } from "@/lib/util";
 import { Hoja, CampoForm, Switch, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -40,6 +40,10 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   function recalcular(n) {
     for (const c of sub.campos) {
       if (c.calculo === "horasAusencia") { const h = horasAusencia(n); if (h !== null) n[c.clave] = h; }
+    }
+    if (sub.campos.some((c) => c.calculo === "vacaciones")) {
+      const v = calcularVacaciones(n.fecha, n.dias, opcionesVacaciones(n));
+      if (v) { n.fechaFin = v.fin; n.fechaRegreso = v.regreso; }
     }
     return n;
   }
@@ -95,6 +99,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
                 trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
             ))}
           </div>
+          {sub.campos.some((c) => c.calculo === "vacaciones") && <ResumenVacaciones datos={datos} />}
           {sub.campos.some((c) => c.revision) && <Revision datos={datos} setDatos={setDatos} usuario={usuario} />}
         </fieldset>
         {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
@@ -106,6 +111,27 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
         )}
       </form>
     </Hoja>
+  );
+}
+
+const opcionesVacaciones = (d) => ({ sinSabado: !!d.noLaboraSabado, descansos: Array.isArray(d.diasDescanso) ? d.diasDescanso : [] });
+const diaCorto = (iso) => `${nombreDia(iso).slice(0, 3)} ${fmtFecha(iso).slice(0, 5)}`;
+
+// Muestra qué días se cuentan como vacaciones y cuáles no (domingos, festivos, descansos)
+function ResumenVacaciones({ datos }) {
+  const op = opcionesVacaciones(datos);
+  const v = calcularVacaciones(datos.fecha, datos.dias, op);
+  if (!v) return null;
+  const noCuentan = fechasEntre(datos.fecha, v.regreso).filter((f) => f !== v.regreso && !v.habiles.includes(f)).map((f) => {
+    const motivo = op.descansos.includes(f) ? "descanso" : esFestivo(f) ? "festivo" : new Date(f + "T12:00").getDay() === 0 ? "domingo" : "sábado no laboral";
+    return `${diaCorto(f)} (${motivo})`;
+  });
+  return (
+    <div className="vac-resumen">
+      <div><b>Días de vacaciones ({v.habiles.length}):</b> {v.habiles.map(diaCorto).join(" · ")}</div>
+      {noCuentan.length > 0 && <div className="muted"><b>No se cuentan:</b> {noCuentan.join(" · ")}</div>}
+      <div className="vac-regreso">Regresa a trabajar el <b>{nombreDia(v.regreso).toLowerCase()} {fmtFecha(v.regreso)}</b></div>
+    </div>
   );
 }
 

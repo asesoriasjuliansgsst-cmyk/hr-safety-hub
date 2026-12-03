@@ -47,8 +47,12 @@ export function calcularPeriodo({ registros, trabajadores, anio, mes, trabajador
   const porTrab = agrupar(aus, (r) => r.trabajadorId, val).map((x) => ({ ...x, t: mapaT.get(x.nombre), nombre: nombreTrabajador(mapaT.get(x.nombre)) }));
   const porDia = Array(7).fill(0);
   for (const r of aus) { if (!r.fecha) continue; const [y, m, d] = r.fecha.split("-").map(Number); porDia[new Date(y, m - 1, d).getDay()]++; }
+  // Trabajadores activos en el periodo que no tuvieron ninguna ausencia
+  const conAus = new Set(aus.map((r) => r.trabajadorId));
+  const activos = pobl.filter((t) => meses.some((m) => trabajadoresEnMes([t], anio, m) > 0));
+  const sinAusentismo = activos.filter((t) => !conAus.has(t.id)).sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b)));
   return {
-    regs, aus, meses, promTrab, diasProgramados, dias, horas, eventos: aus.length,
+    regs, aus, meses, activos, sinAusentismo, promTrab, diasProgramados, dias, horas, eventos: aus.length,
     indice: pct(dias, diasProgramados),
     porTipo: agrupar(aus, tipoDe, val),
     porArea: agrupar(aus, (r) => r.area, val),
@@ -140,6 +144,13 @@ export function redactar({ actual: A, previo: P, anio, mes, trabajador, area, em
       const a0 = A.porArea[0];
       lectura.push(`El área con más ausentismo fue ${a0.nombre}, con ${plural(a0.dias, "día", "días")} (${f1(pct(a0.dias, A.dias))} % del total).`);
       if (pct(a0.dias, A.dias) >= 40) recomendaciones.push(`Priorizar el área de ${a0.nombre}: revisar cargas de trabajo, condiciones del puesto y clima laboral.`);
+    }
+
+    // Trabajadores sin ausentismo
+    if (!trabajador && A.activos.length) {
+      const n = A.sinAusentismo.length;
+      lectura.push(n ? `${plural(n, "trabajador", "trabajadores")} de ${fmtNum(A.activos.length)} (${f1(pct(n, A.activos.length))} %) no ${n === 1 ? "registró" : "registraron"} ninguna ausencia en el periodo.` : "Todos los trabajadores activos registraron al menos una ausencia en el periodo.");
+      if (n) recomendaciones.push(`Reconocer ${n === 1 ? "al trabajador" : `a los ${fmtNum(n)} trabajadores`} sin ausentismo del periodo (felicitación, mención en cartelera o incentivo del plan de bienestar) para promover la cultura de asistencia.`);
     }
 
     // Días de la semana

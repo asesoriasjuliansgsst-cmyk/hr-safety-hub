@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { ChevronLeft, BookOpenText, Lightbulb, Info, X } from "lucide-react";
+import { ChevronLeft, BookOpenText, Lightbulb, Info, X, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { mapasDe, sumar } from "@/lib/registros";
 import { calcularPeriodo, redactar } from "@/lib/analisis";
@@ -94,6 +94,7 @@ export default function InformeAnalisis() {
       { nombre: "Lectura", filas: lectura },
       { nombre: "Por tipo", filas: A.porTipo.map((x) => ({ Tipo: x.nombre, Eventos: x.eventos, Días: x.dias, Horas: x.horas })) },
       { nombre: "Por trabajador", filas: A.porTrab.map((x) => ({ Trabajador: x.nombre, Área: x.t?.area || "", Eventos: x.eventos, Días: x.dias, Horas: x.horas })) },
+      { nombre: "Sin ausentismo", filas: filasSinAusentismo(A.sinAusentismo) },
       { nombre: "Ausencias", filas: [...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => ({ Fecha: fmtFecha(r.fecha), Trabajador: nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)), Área: r.area || "", Tipo: r.datos?.tipoAusencia || r.datos?.causa || "", Días: Number(r.datos?.dias) || 0, Horas: Number(r.datos?.horas) || 0 })) },
     ]);
   }
@@ -185,6 +186,8 @@ export default function InformeAnalisis() {
         </>
       )}
 
+      {!trabajador && <TablaSinAusentismo lista={A.sinAusentismo} total={A.activos.length} />}
+
       {trabajador && A.aus.length > 0 && (
         <>
           <div className="h2">Ausencias del trabajador</div>
@@ -204,6 +207,28 @@ export default function InformeAnalisis() {
       <p className="muted" style={{ fontSize: 12 }}>Índice de ausentismo = días perdidos ÷ (trabajadores activos de cada mes × 30) × 100. En el año en curso se cuentan los meses hasta el actual.</p>
 
       <Firmas />
+    </>
+  );
+}
+
+export const filasSinAusentismo = (lista) => lista.map((t) => ({ Trabajador: nombreTrabajador(t), Documento: t.documento || "", Cargo: t.cargo || "", Área: t.area || "" }));
+
+// Lista de trabajadores activos sin ninguna ausencia en el periodo
+export function TablaSinAusentismo({ lista, total, onExcel }) {
+  return (
+    <>
+      <div className="h2 fila-flex" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <span>Trabajadores sin ausentismo <span className="muted" style={{ fontWeight: 400, fontSize: 16 }}>({lista.length}{total ? ` de ${total}` : ""})</span></span>
+        {onExcel && lista.length > 0 && <button className="btn gris no-imprimir" onClick={onExcel}><FileSpreadsheet size={16} />Excel</button>}
+      </div>
+      {lista.length === 0 ? <div className="lista sin-icono"><div className="fila muted">Todos los trabajadores activos tuvieron al menos una ausencia en el periodo.</div></div> : (
+        <div className="tabla-wrap">
+          <table className="tabla">
+            <thead><tr><th>Trabajador</th><th>Documento</th><th>Cargo</th><th>Área</th><th>Estado</th></tr></thead>
+            <tbody>{lista.map((t) => <tr key={t.id}><td>{nombreTrabajador(t)}</td><td>{t.documento || "—"}</td><td>{t.cargo || "—"}</td><td>{t.area || "—"}</td><td><span className="pill verde">Sin ausentismo</span></td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }

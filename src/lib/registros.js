@@ -32,7 +32,8 @@ export function valorCampo(def, reg, mapas) {
     return d.revisionSinObs ? "Revisado · sin observaciones" : "Revisado · con observaciones";
   }
   const v = reg.datos?.[def.clave];
-  if (v === undefined || v === null || v === "") return "—";
+  if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "—";
+  if (Array.isArray(v)) return v.map(fmtFecha).join(", ");
   switch (def.tipo) {
     case "fecha": return fmtFecha(v);
     case "hora": return fmtHora(v);

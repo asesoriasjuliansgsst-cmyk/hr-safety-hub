@@ -167,8 +167,25 @@ export function festivosColombia(y) {
 export const esFestivo = (iso) => (iso ? festivosColombia(Number(iso.slice(0, 4)))[iso] || null : null);
 
 // Días hábiles entre dos fechas (lunes a sábado, sin domingos ni festivos)
-export function diasHabilesEntre(inicio, fin) {
-  return fechasEntre(inicio, fin).filter((f) => aFecha(f).getDay() !== 0 && !esFestivo(f)).length;
+// Día hábil: no es domingo ni festivo. Opcional: sin sábados y con días de descanso propios.
+export function esDiaHabil(iso, { sinSabado = false, descansos = [] } = {}) {
+  const d = aFecha(iso).getDay();
+  return d !== 0 && !(sinSabado && d === 6) && !esFestivo(iso) && !descansos.includes(iso);
+}
+export function diasHabilesEntre(inicio, fin, opciones) {
+  return fechasEntre(inicio, fin).filter((f) => esDiaHabil(f, opciones)).length;
+}
+
+// Vacaciones: desde la fecha de inicio cuenta N días hábiles y devuelve
+// los días disfrutados, la fecha de finalización y la fecha de regreso.
+export function calcularVacaciones(inicio, dias, opciones) {
+  const n = Math.floor(Number(dias) || 0);
+  if (!inicio || n <= 0 || n > 120) return null;
+  const f = aFecha(inicio), habiles = [];
+  for (let i = 0; habiles.length < n && i < 400; i++) { const iso = aISO(f); if (esDiaHabil(iso, opciones)) habiles.push(iso); f.setDate(f.getDate() + 1); }
+  let regreso = new Date(aFecha(habiles[habiles.length - 1])); regreso.setDate(regreso.getDate() + 1);
+  for (let i = 0; !esDiaHabil(aISO(regreso), opciones) && i < 30; i++) regreso.setDate(regreso.getDate() + 1);
+  return { habiles, fin: habiles[habiles.length - 1], regreso: aISO(regreso) };
 }
 
 // Edad en años cumplidos

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
-import { MESES, normalizar, nombreTrabajador, iniciales } from "@/lib/util";
+import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia } from "@/lib/util";
 
 const ICONOS = {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
@@ -278,6 +278,28 @@ export function SelectorTrabajador({ valor, onChange, trabajadores, requerido, s
   );
 }
 
+// Varias fechas (por ejemplo, días de descanso): se agregan con el calendario y se quitan con la ×
+function ListaFechas({ id, valor, onChange }) {
+  const [f, setF] = useState("");
+  const agregar = (v) => { if (v && !valor.includes(v)) onChange([...valor, v].sort()); setF(""); };
+  return (
+    <div className="lf">
+      <div className="lf-chips">
+        {valor.length === 0 && <span className="muted">Ninguno</span>}
+        {valor.map((d) => (
+          <span key={d} className="lf-chip">{nombreDia(d).slice(0, 3)} {fmtFecha(d)}
+            <button type="button" onClick={() => onChange(valor.filter((x) => x !== d))} aria-label={"Quitar " + fmtFecha(d)}><X size={14} /></button>
+          </span>
+        ))}
+      </div>
+      <div className="fila-flex" style={{ gap: 8 }}>
+        <input id={id} className="input" type="date" value={f} onChange={(e) => setF(e.target.value)} style={{ flex: 1 }} />
+        <button type="button" className="btn gris" disabled={!f} onClick={() => agregar(f)}>Agregar</button>
+      </div>
+    </div>
+  );
+}
+
 export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos = [], areas = [] }) {
   const id = "c_" + def.clave;
   let control;
@@ -325,6 +347,9 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
       break;
     case "fecha":
       control = <input id={id} className="input" type="date" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
+      break;
+    case "fechas":
+      control = <ListaFechas id={id} valor={Array.isArray(valor) ? valor : []} onChange={onChange} />;
       break;
     default:
       control = def.largo
