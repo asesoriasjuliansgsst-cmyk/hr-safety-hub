@@ -4,7 +4,7 @@ import { Lock, LogOut, Upload, UserCog, ChevronLeft, UserX, Mail, Eye, EyeOff, S
 import { useAuth, crearUsuario } from "@/lib/auth";
 import { setConfig, importarTodo } from "@/lib/db";
 import { cargarDemo } from "@/lib/demo";
-import { modoNube, crearAdministrador, enviarCorreoClave } from "@/lib/nube";
+import { modoNube, crearAdministrador, enviarCorreoClave, ultimoErrorNube } from "@/lib/nube";
 import { useMarca, LEMA_SISTEMA, NOMBRE_SISTEMA } from "@/lib/marca";
 import { useDialogo, CargandoMarca } from "@/components/app/ui";
 
@@ -234,6 +234,7 @@ export function SinAcceso() {
       <div className="login-estado" style={{ background: "var(--naranja)" }}><UserX size={30} /></div>
       <h1 className="login-titulo">Usuario sin acceso</h1>
       <p className="login-sub">Su usuario fue desactivado, eliminado o le asignaron una contraseña nueva. Cierre sesión e ingrese con los datos que le entregó su administrador.</p>
+      {ultimoErrorNube && <p className="error" style={{ marginBottom: 14 }}>Detalle: {ultimoErrorNube}</p>}
       <button className="login-boton" onClick={logout}><LogOut size={18} />Volver a ingresar</button>
     </Marco>
   );
