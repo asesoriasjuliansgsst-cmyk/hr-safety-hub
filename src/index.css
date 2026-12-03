@@ -969,3 +969,12 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
 .ia-notas-imp { white-space: pre-wrap; min-height: 60px; }
 @media (max-width: 600px) { .ia-trab { min-width: 0; flex-basis: 100%; grid-column: 1 / -1; } .ia-grilla { grid-template-columns: 1fr; } }
 @media print { .ia-lectura, .ia-grilla .tarjeta { break-inside: avoid; } }
+
+/* ---------- Varias fechas y resumen de vacaciones ---------- */
+.lf { display: grid; gap: 8px; }
+.lf-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+.lf-chip { display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--azul) 12%, transparent); color: var(--azul); border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 13px; font-weight: 600; text-transform: capitalize; }
+.lf-chip button { border: 0; background: none; color: inherit; display: grid; place-items: center; padding: 2px; cursor: pointer; border-radius: 50%; }
+.vac-resumen { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, #34C759 10%, var(--fondo-2)); border: 1px solid color-mix(in srgb, #34C759 35%, transparent); display: grid; gap: 6px; font-size: 14px; line-height: 1.45; }
+.vac-regreso { font-size: 15px; color: #1f8a3b; }
+.segmento-sa { margin-bottom: 14px; max-width: 460px; }

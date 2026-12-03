@@ -3,11 +3,12 @@ import { Link, useParams, Navigate } from "react-router-dom";
 import { Plus, ChevronLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
-import { columnasDe, valorCampo, mapasDe, filasExcel } from "@/lib/registros";
+import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
-import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
+import { TablaSinAusentismo, filasSinAusentismo } from "./InformeAnalisis";
 import { FileSpreadsheet, FileChartColumn } from "lucide-react";
 
 // Lista de sistemas (vista móvil)
@@ -78,6 +79,7 @@ export function Submodulo() {
   const [q, setQ] = useState("");
   const [rev, setRev] = useState("");
   const [form, setForm] = useState(null);
+  const [vista, setVista] = useState("registros");
   const m = getModulo(mod);
   const s = getSubmodulo(mod, sub);
 
@@ -93,6 +95,16 @@ export function Submodulo() {
       .filter((r) => !n || normalizar(nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) + " " + (mapas.trabajadores.get(r.trabajadorId)?.documento || "") + " " + Object.values(r.datos || {}).join(" ")).includes(n))
       .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
   }, [registros, s, anio, mes, area, q, rev, mapas]);
+
+  // Control de ausentismo: trabajadores activos sin ninguna ausencia con los mismos filtros
+  const esAusentismo = s?.clave === "ausencias" || s?.clave === "ausentismo";
+  const sinAus = useMemo(() => {
+    if (!esAusentismo) return { lista: [], total: 0 };
+    const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
+    const activos = trabajadores.filter((t) => (!area || t.area === area) && meses.some((x) => trabajadoresEnMes([t], anio, x) > 0));
+    const con = new Set(registros.filter((r) => r.tipo === s.clave && enPeriodo(r.fecha, anio, mes)).map((r) => r.trabajadorId));
+    return { lista: activos.filter((t) => !con.has(t.id)).sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b))), total: activos.length };
+  }, [esAusentismo, trabajadores, registros, s, anio, mes, area]);
 
   if (!m || !s || !puedeVer(mod, sub)) return <Navigate to="/" replace />;
   if (!empresaId) return <SinEmpresa />;
@@ -126,7 +138,15 @@ export function Submodulo() {
       )}
       <div style={{ marginBottom: 14 }}><Buscador valor={q} onChange={setQ} placeholder="Buscar por trabajador, documento o texto" /></div>
 
-      {lista.length === 0 ? <div className="lista"><Vacio texto="No hay registros para este periodo." /></div> : (
+      {esAusentismo && (
+        <div className="segmento-sa">
+          <Segmentado valor={vista} onChange={setVista} opciones={[{ valor: "registros", etiqueta: `Ausencias (${lista.length})` }, { valor: "sin", etiqueta: `Sin ausentismo (${sinAus.lista.length})` }]} />
+        </div>
+      )}
+
+      {vista === "sin" && esAusentismo ? (
+        <TablaSinAusentismo lista={sinAus.lista} total={sinAus.total} onExcel={() => exportarExcel(`sin_ausentismo_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, [{ nombre: "Sin ausentismo", filas: filasSinAusentismo(sinAus.lista) }])} />
+      ) : lista.length === 0 ? <div className="lista"><Vacio texto="No hay registros para este periodo." /></div> : (
         <div className="tabla-wrap">
           <table className="tabla">
             <thead><tr>{cols.map((c) => <th key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{c.etiqueta}</th>)}</tr></thead>
@@ -142,7 +162,7 @@ export function Submodulo() {
           </table>
         </div>
       )}
-      <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>
+      {!(vista === "sin" && esAusentismo) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
       {form && <RegistroForm modulo={mod} sub={s} registro={form.registro} onCerrar={() => setForm(null)} />}
     </>
   );
