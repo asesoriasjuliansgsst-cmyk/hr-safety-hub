@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { ChevronLeft, FileChartColumn, UserRound, Layers, Table2 } from "lucide-react";
+import { ChevronLeft, BookOpenText, FileChartColumn, UserRound, Layers, Table2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getModulo, getSubmodulo } from "@/lib/modules";
@@ -56,6 +56,7 @@ export default function Informes() {
   const { empresaId, puedeInforme } = useAuth();
   if (!empresaId) return <SinEmpresa />;
   const tipos = [
+    { clave: "general", ruta: "/informes/analisis", nombre: "Informe general con análisis", desc: "Filtre por mes, año, área o trabajador. Incluye lectura del periodo y recomendaciones.", color: "#FF2D55", icono: <BookOpenText size={30} /> },
     { clave: "modulo", ruta: "/informes/modulo", nombre: "Informes por módulo", desc: "SG-SST, RRHH y PESV con filtros por mes, año y área. Incluye indicadores de la Res. 0312.", color: "#34C759", icono: <FileChartColumn size={30} /> },
     { clave: "trabajador", ruta: "/informes/trabajador", nombre: "Informe ejecutivo por trabajador", desc: "Resumen de una página con todo lo de un trabajador.", color: "#007AFF", icono: <UserRound size={30} /> },
     { clave: "areas", ruta: "/informes/areas", nombre: "Informe por áreas", desc: "Comparativo de indicadores entre áreas.", color: "#FF9500", icono: <Layers size={30} /> },

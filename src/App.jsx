@@ -6,6 +6,7 @@ import { ConfiguracionInicial, Login, Suspendida, SinAcceso } from "@/pages/Acce
 import { EstadoGeneral, Historial, Indicadores, PerfilSociodemografico, Cumpleanos } from "@/pages/Paneles";
 import Trabajadores, { TrabajadorDetalle } from "@/pages/Trabajadores";
 import { ListaModulos, Submodulo } from "@/pages/Modulos";
+import InformeAnalisis from "@/pages/InformeAnalisis";
 import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGeneral } from "@/pages/Informes";
 import Empresas, { EmpresaDetalle } from "@/pages/Admin";
 import Ajustes from "@/pages/Ajustes";
@@ -46,6 +47,7 @@ function Pantallas() {
         <Route path="/informes/trabajador/:id" element={<ConClave C={InformeTrabajador} p="id" />} />
         <Route path="/informes/areas" element={<InformeAreas />} />
         <Route path="/informes/general" element={<InformeGeneral />} />
+        <Route path="/informes/analisis" element={<InformeAnalisis />} />
         <Route path="/admin/empresas" element={<Empresas />} />
         <Route path="/admin/empresas/:id" element={<ConClave C={EmpresaDetalle} p="id" />} />
         <Route path="/admin/usuarios" element={<Usuarios />} />

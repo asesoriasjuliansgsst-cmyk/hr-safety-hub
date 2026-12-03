@@ -948,3 +948,24 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
 .revision-opciones button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .revision-ok { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; font-weight: 600;
   color: color-mix(in srgb, var(--verde) 75%, var(--texto)); background: color-mix(in srgb, var(--verde) 12%, transparent); }
+
+/* ---------- Informe general con análisis ---------- */
+.ia-trab { min-width: 280px; flex: 2; }
+.ia-lectura { margin-top: 18px; }
+.ia-lectura p { margin: 0 0 10px; line-height: 1.55; font-size: 15px; }
+.ia-cab { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ia-cab h2 { margin: 0; font-size: 19px; }
+.ia-ico { width: 34px; height: 34px; border-radius: 10px; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.ia-recs { margin: 0; padding-left: 24px; list-style: decimal; }
+.ia-recs li::marker { color: var(--verde, #34C759); font-weight: 700; }
+.ia-recs li { margin-bottom: 10px; line-height: 1.55; font-size: 15px; padding-left: 4px; }
+.ia-nota { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--texto-2); margin: 12px 0 0 !important; }
+.ia-nota svg { flex-shrink: 0; margin-top: 2px; }
+.ia-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 18px; }
+.ia-grilla > div { min-width: 0; }
+.ia-clic { cursor: pointer; }
+.ia-clic:hover td { background: var(--relleno); }
+.ia-notas { width: 100%; resize: vertical; font: inherit; }
+.ia-notas-imp { white-space: pre-wrap; min-height: 60px; }
+@media (max-width: 600px) { .ia-trab { min-width: 0; flex-basis: 100%; grid-column: 1 / -1; } .ia-grilla { grid-template-columns: 1fr; } }
+@media print { .ia-lectura, .ia-grilla .tarjeta { break-inside: avoid; } }
