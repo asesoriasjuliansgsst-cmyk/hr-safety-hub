@@ -236,8 +236,14 @@ export const MODULOS = [
           { clave: "horas", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true, calculo: "horasAusencia", ayuda: "Se calculan solas según la jornada" },
           { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+          // Revisión del permiso (se muestran en el recuadro "Revisión")
+          { clave: "revisado", etiqueta: "Revisión", tipo: "si_no", revision: true, formato: "revision" },
+          { clave: "revisionSinObs", etiqueta: "Sin observaciones", tipo: "si_no", revision: true },
+          { clave: "revisionObs", etiqueta: "Observaciones de la revisión", tipo: "texto", largo: true, revision: true },
+          { clave: "revisadoPor", etiqueta: "Revisado por", tipo: "texto", revision: true },
+          { clave: "fechaRevision", etiqueta: "Fecha de revisión", tipo: "fecha", revision: true },
         ],
-        columnas: ["fecha", "trabajador", "tipoAusencia", "dias", "horas"],
+        columnas: ["fecha", "trabajador", "tipoAusencia", "dias", "horas", "revisado"],
       },
       {
         clave: "incapacidades", nombre: "Incapacidades", icono: "ClipboardPlus", color: "#FF3B30", porTrabajador: true,
