@@ -63,7 +63,7 @@ export async function cargarDemo() {
   add("sgsst", "peligros", null, { fecha: fechaEn(anio, 1, 20), area: "Administrativa", actividad: "Trabajo en computador", clasificacion: "Biomecánico", peligro: "Postura prolongada", nivelRiesgo: "III - Mejorable", expuestos: 2, controles: "Pausas activas" });
 
   // Recursos Humanos
-  const tiposAus = ["Enfermedad general", "Cita médica", "Permiso remunerado", "Calamidad doméstica", "Licencia de luto"];
+  const tiposAus = ["Permiso Personal", "Cita Médica", "Incapacidad Médica", "Llegada Tarde", "Cita Médica Hijos", "Licencia Remunerada"];
   for (let m = 1; m <= mesActual; m++) {
     for (let k = 0; k < 3; k++) {
       const t = azar(activos), d = 2 + k * 8, dias = 1 + Math.floor(Math.random() * 2);

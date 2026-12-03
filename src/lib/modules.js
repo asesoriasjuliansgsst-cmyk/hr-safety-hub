@@ -16,6 +16,14 @@
 //                        trabajador ("jornada: true" se llena desde su hoja de vida).
 // =====================================================================
 
+// Tipos de ausentismo (Control de Ausentismo de Recursos Humanos)
+export const TIPOS_AUSENTISMO = [
+  "Permiso Personal", "Permiso Escolar", "Grave Calamidad Doméstica", "Incapacidad Médica", "Accidente de Trabajo",
+  "Cita Médica", "Cita Médica Hijos", "Cita Terapias", "Terapias", "Vacaciones", "No Trabajo", "No Trabajo con Justificación",
+  "Licencia de Maternidad", "Licencia de Paternidad", "Hora de Lactancia", "Licencia por Luto", "Licencia Remunerada",
+  "Retiro por Enfermedad Común", "Suspensión", "Llegada Tarde",
+];
+
 export const MODULOS = [
   {
     clave: "sgsst",
@@ -215,10 +223,9 @@ export const MODULOS = [
       {
         clave: "ausencias", nombre: "Control de Ausentismo", icono: "CalendarX", color: "#FF9500", porTrabajador: true,
         campos: [
+          { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO },
           { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
           { clave: "fechaFin", etiqueta: "Fecha de finalización", tipo: "fecha" },
-          { clave: "tipoAusencia", etiqueta: "Tipo de ausencia", tipo: "lista", requerido: true,
-            opciones: ["Enfermedad general", "Cita médica", "Permiso remunerado", "Permiso no remunerado", "Licencia de luto", "Licencia de maternidad", "Licencia de paternidad", "Licencia por matrimonio", "Calamidad doméstica", "Diligencia judicial", "Falta injustificada", "Suspensión", "Otro"] },
           { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"] },
           { clave: "jornadaEntrada", etiqueta: "Hora de ingreso del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
           { clave: "jornadaSalida", etiqueta: "Hora de salida del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },

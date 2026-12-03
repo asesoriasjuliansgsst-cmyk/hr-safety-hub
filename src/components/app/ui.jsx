@@ -287,6 +287,7 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
         <select id={id} className="select" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)}>
           <option value="">— Seleccione —</option>
           {def.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
+          {valor && !def.opciones.includes(valor) && <option value={valor}>{valor} (anterior)</option>}
         </select>
       );
       break;
@@ -331,7 +332,7 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
         : <input id={id} className="input" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;
   }
   return (
-    <div className={"campo" + (def.largo || def.tipo === "trabajador" ? " ancho" : "")}>
+    <div className={"campo" + (def.largo || def.ancho || def.tipo === "trabajador" ? " ancho" : "")}>
       <label htmlFor={id}>{def.etiqueta}{def.requerido ? " *" : ""}</label>
       {control}
       {def.ayuda && <div className="campo-ayuda">{def.ayuda}</div>}
