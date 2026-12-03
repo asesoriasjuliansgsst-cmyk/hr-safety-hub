@@ -190,22 +190,90 @@ export function useVehiculos(empresaId) {
   );
 }
 
+// Buscador de trabajadores: filtra mientras se escribe (nombre, documento, cargo o área).
+// Las palabras pueden ir en cualquier orden y sin tildes.
 export function SelectorTrabajador({ valor, onChange, trabajadores, requerido, soloActivos = false }) {
   const [q, setQ] = useState("");
-  const lista = useMemo(() => {
-    const n = normalizar(q);
-    return trabajadores
-      .filter((t) => !soloActivos || t.estado !== "Retirado" || t.id === valor)
-      .filter((t) => !n || normalizar(`${nombreTrabajador(t)} ${t.documento} ${t.cargo} ${t.area}`).includes(n))
-      .sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b)));
-  }, [q, trabajadores, valor, soloActivos]);
+  const [abierto, setAbierto] = useState(false);
+  const [activo, setActivo] = useState(0);
+  const [editando, setEditando] = useState(false);
+  const idLista = useMemo(() => "lt" + Math.random().toString(36).slice(2, 8), []);
+  const elegido = trabajadores.find((t) => t.id === valor);
+  const palabras = normalizar(q).split(/\s+/).filter(Boolean);
+
+  const lista = useMemo(() => trabajadores
+    .filter((t) => !soloActivos || t.estado !== "Retirado" || t.id === valor)
+    .filter((t) => {
+      const texto = normalizar(`${nombreTrabajador(t)} ${t.documento} ${t.cargo} ${t.area}`);
+      return palabras.every((p) => texto.includes(p));
+    })
+    // Primero los que tienen un nombre o apellido que empieza con lo escrito
+    .map((t) => [t, palabras.length && normalizar(nombreTrabajador(t)).split(/\s+/).some((w) => w.startsWith(palabras[0])) ? 0 : 1])
+    .sort((a, b) => a[1] - b[1] || nombreTrabajador(a[0]).localeCompare(nombreTrabajador(b[0])))
+    .map(([t]) => t), [palabras.join(" "), trabajadores, valor, soloActivos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const visibles = lista.slice(0, 60);
+
+  useEffect(() => { setActivo(0); }, [q]);
+
+  function elegir(t) { onChange(t.id); setQ(""); setAbierto(false); setEditando(false); }
+  function teclas(e) {
+    if (e.key === "ArrowDown") { e.preventDefault(); setAbierto(true); setActivo((a) => Math.min(a + 1, visibles.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActivo((a) => Math.max(a - 1, 0)); }
+    else if (e.key === "Enter") { if (abierto && visibles[activo]) { e.preventDefault(); elegir(visibles[activo]); } }
+    else if (e.key === "Escape") { if (abierto) { e.stopPropagation(); setAbierto(false); if (elegido) setEditando(false); } }
+  }
+  useEffect(() => { document.getElementById(`${idLista}-${activo}`)?.scrollIntoView({ block: "nearest" }); }, [activo, idLista]);
+
+  // Resalta en negrilla lo que coincide con la búsqueda
+  function resaltar(texto) {
+    if (!palabras.length) return texto;
+    const norm = normalizar(texto);
+    const marca = new Array(texto.length).fill(false);
+    for (const p of palabras) { let k = norm.indexOf(p); while (k >= 0) { for (let x = k; x < k + p.length; x++) marca[x] = true; k = norm.indexOf(p, k + 1); } }
+    const partes = []; let ini = 0;
+    for (let x = 1; x <= texto.length; x++) if (x === texto.length || marca[x] !== marca[ini]) { partes.push([texto.slice(ini, x), marca[ini]]); ini = x; }
+    return partes.map(([t, m], k) => (m ? <mark key={k}>{t}</mark> : t));
+  }
+
+  if (elegido && !editando) {
+    return (
+      <div className="bt-elegido">
+        <Avatar t={elegido} />
+        <div className="bt-txt"><b>{nombreTrabajador(elegido)}</b><span>{elegido.tipoDocumento || "CC"} {elegido.documento}{elegido.cargo ? ` · ${elegido.cargo}` : ""}{elegido.area ? ` · ${elegido.area}` : ""}</span></div>
+        <button type="button" className="btn texto peq" onClick={() => { setEditando(true); setAbierto(true); }}>Cambiar</button>
+      </div>
+    );
+  }
+
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      {trabajadores.length > 8 && <input className="input" placeholder="Filtrar por nombre o documento…" value={q} onChange={(e) => setQ(e.target.value)} />}
-      <select className="select" value={valor || ""} required={requerido} onChange={(e) => onChange(e.target.value)}>
-        <option value="">— Seleccione —</option>
-        {lista.map((t) => <option key={t.id} value={t.id}>{nombreTrabajador(t)} · {t.documento}</option>)}
-      </select>
+    <div className="bt" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAbierto(false); if (elegido && !q) setEditando(false); } }}>
+      <div className="bt-caja">
+        <Search size={17} />
+        <input className="input bt-input" role="combobox" aria-expanded={abierto} aria-controls={idLista} aria-autocomplete="list"
+          aria-activedescendant={abierto && visibles[activo] ? `${idLista}-${activo}` : undefined}
+          placeholder="Escriba nombre, documento, cargo o área…" value={q} autoFocus={editando} autoComplete="off"
+          onChange={(e) => { setQ(e.target.value); setAbierto(true); }} onFocus={() => setAbierto(true)} onKeyDown={teclas} />
+        {q && <button type="button" className="bt-limpiar" onClick={() => setQ("")} aria-label="Borrar búsqueda"><X size={16} /></button>}
+      </div>
+      {/* Campo oculto para que el formulario exija elegir un trabajador */}
+      {requerido && <input className="bt-requerido" tabIndex={-1} aria-hidden="true" required value={valor || ""} onChange={() => {}} />}
+      {abierto && (
+        <div className="bt-lista" id={idLista} role="listbox">
+          <div className="bt-cuenta">{lista.length} {lista.length === 1 ? "trabajador" : "trabajadores"}{lista.length > visibles.length ? ` · se muestran ${visibles.length}, siga escribiendo para filtrar` : ""}</div>
+          {visibles.map((t, k) => (
+            <button type="button" key={t.id} id={`${idLista}-${k}`} role="option" aria-selected={k === activo}
+              className={"bt-op" + (k === activo ? " activa" : "")} onMouseEnter={() => setActivo(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(t)}>
+              <Avatar t={t} />
+              <div className="bt-txt">
+                <b>{resaltar(nombreTrabajador(t))}</b>
+                <span>{t.tipoDocumento || "CC"} {resaltar(String(t.documento || ""))}{t.cargo ? <> · {resaltar(t.cargo)}</> : null}{t.area ? <> · {resaltar(t.area)}</> : null}</span>
+              </div>
+              {t.estado === "Retirado" && <span className="pill gris">Retirado</span>}
+            </button>
+          ))}
+          {lista.length === 0 && <div className="bt-vacio">No se encontró ningún trabajador con «{q}».</div>}
+        </div>
+      )}
     </div>
   );
 }
