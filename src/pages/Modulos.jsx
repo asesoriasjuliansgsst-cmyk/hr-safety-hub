@@ -76,6 +76,7 @@ export function Submodulo() {
   const [mes, setMes] = useState(0);
   const [area, setArea] = useState("");
   const [q, setQ] = useState("");
+  const [rev, setRev] = useState("");
   const [form, setForm] = useState(null);
   const m = getModulo(mod);
   const s = getSubmodulo(mod, sub);
@@ -88,9 +89,10 @@ export function Submodulo() {
       .filter((r) => r.tipo === s.clave)
       .filter((r) => todoPeriodo || enPeriodo(r.fecha, anio, mes))
       .filter((r) => !area || r.area === area)
+      .filter((r) => !rev || (rev === "pendiente" ? !r.datos?.revisado : rev === "sin" ? r.datos?.revisado && r.datos?.revisionSinObs : r.datos?.revisado && !r.datos?.revisionSinObs))
       .filter((r) => !n || normalizar(nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) + " " + (mapas.trabajadores.get(r.trabajadorId)?.documento || "") + " " + Object.values(r.datos || {}).join(" ")).includes(n))
       .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
-  }, [registros, s, anio, mes, area, q, mapas]);
+  }, [registros, s, anio, mes, area, q, rev, mapas]);
 
   if (!m || !s || !puedeVer(mod, sub)) return <Navigate to="/" replace />;
   if (!empresaId) return <SinEmpresa />;
@@ -112,6 +114,14 @@ export function Submodulo() {
           <div className="campo"><label>Área</label>
             <select className="select" value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
           </div>
+          {s.campos.some((c) => c.formato === "revision") && (
+            <div className="campo"><label>Revisión</label>
+              <select className="select" value={rev} onChange={(e) => setRev(e.target.value)}>
+                <option value="">Todas</option><option value="pendiente">Pendientes de revisar</option>
+                <option value="con">Revisados con observaciones</option><option value="sin">Revisados sin observaciones</option>
+              </select>
+            </div>
+          )}
         </FiltroPeriodo>
       )}
       <div style={{ marginBottom: 14 }}><Buscador valor={q} onChange={setQ} placeholder="Buscar por trabajador, documento o texto" /></div>
@@ -123,7 +133,9 @@ export function Submodulo() {
             <tbody>
               {lista.map((r) => (
                 <tr key={r.id} className="clic" onClick={() => setForm({ registro: r })}>
-                  {cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{valorCampo(c, r, mapas)}</td>)}
+                  {cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{c.formato === "revision"
+                    ? <span className={"pill " + (!r.datos?.revisado ? "naranja" : r.datos?.revisionSinObs ? "verde" : "azul")} title={r.datos?.revisionObs || ""}>{!r.datos?.revisado ? "Pendiente" : r.datos?.revisionSinObs ? "Sin observaciones" : "Con observaciones"}</span>
+                    : valorCampo(c, r, mapas)}</td>)}
                 </tr>
               ))}
             </tbody>

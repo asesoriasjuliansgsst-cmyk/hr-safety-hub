@@ -26,6 +26,11 @@ export async function guardarRegistro({ id, empresaId, modulo, tipo, trabajadorI
 // Valor legible de un campo de un registro
 export function valorCampo(def, reg, mapas) {
   if (def === "trabajador" || def?.clave === "trabajador") return nombreTrabajador(mapas.trabajadores.get(reg.trabajadorId));
+  if (def.formato === "revision") {
+    const d = reg.datos || {};
+    if (!d.revisado) return "Pendiente";
+    return d.revisionSinObs ? "Revisado · sin observaciones" : "Revisado · con observaciones";
+  }
   const v = reg.datos?.[def.clave];
   if (v === undefined || v === null || v === "") return "—";
   switch (def.tipo) {

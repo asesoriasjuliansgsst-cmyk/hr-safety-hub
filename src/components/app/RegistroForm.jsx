@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
 import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO } from "@/lib/util";
-import { Hoja, CampoForm, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
+import { Hoja, CampoForm, Switch, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
 export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCerrar }) {
@@ -90,11 +90,12 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
                 <SelectorTrabajador valor={tId} onChange={setTId} trabajadores={trabajadores} requerido soloActivos />
               </div>
             )}
-            {sub.campos.map((c) => (
+            {sub.campos.filter((c) => !c.revision).map((c) => (
               <CampoForm key={c.clave} def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
                 trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
             ))}
           </div>
+          {sub.campos.some((c) => c.revision) && <Revision datos={datos} setDatos={setDatos} usuario={usuario} />}
         </fieldset>
         {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
         {!soloLectura && (
@@ -105,5 +106,56 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
         )}
       </form>
     </Hoja>
+  );
+}
+
+// Recuadro de revisión del permiso: al marcarlo como revisado se elige
+// "Con observaciones" (y se escriben) o "Sin observaciones".
+function Revision({ datos, setDatos, usuario }) {
+  const revisado = !!datos.revisado;
+  const sinObs = !!datos.revisionSinObs;
+  const poner = (cambios) => setDatos((d) => ({ ...d, ...cambios }));
+  function marcar(v) {
+    if (v) poner({ revisado: true, revisadoPor: datos.revisadoPor || usuario?.nombre || "", fechaRevision: datos.fechaRevision || hoyISO() });
+    else poner({ revisado: false, revisionSinObs: false, revisionObs: "", revisadoPor: "", fechaRevision: "" });
+  }
+  return (
+    <div className={"revision" + (revisado ? " hecha" : "")}>
+      <div className="revision-cab">
+        <span className="revision-ico"><ClipboardCheck size={20} /></span>
+        <div style={{ flex: 1 }}>
+          <b>Revisión del permiso</b>
+          <div className="muted">{revisado ? `Revisado por ${datos.revisadoPor || "—"}${datos.fechaRevision ? " el " + datos.fechaRevision.split("-").reverse().join("/") : ""}` : "Pendiente de revisión"}</div>
+        </div>
+        <label className="fila-flex" style={{ gap: 8, fontWeight: 600 }}>Revisado <Switch checked={revisado} onChange={marcar} /></label>
+      </div>
+      {revisado && (
+        <div className="revision-cuerpo">
+          <div className="segmentado revision-opciones" role="radiogroup" aria-label="Resultado de la revisión">
+            <button type="button" role="radio" aria-checked={!sinObs} className={!sinObs ? "activo" : ""} onClick={() => poner({ revisionSinObs: false })}>
+              <MessageSquareText size={16} />Con observaciones
+            </button>
+            <button type="button" role="radio" aria-checked={sinObs} className={sinObs ? "activo" : ""} onClick={() => poner({ revisionSinObs: true, revisionObs: "" })}>
+              <CircleCheck size={16} />Sin observaciones
+            </button>
+          </div>
+          {sinObs ? (
+            <div className="revision-ok"><CircleCheck size={18} />El permiso se revisó sin observaciones.</div>
+          ) : (
+            <div className="campo ancho">
+              <label htmlFor="c_revisionObs">Observaciones de la revisión *</label>
+              <textarea id="c_revisionObs" className="textarea" required value={datos.revisionObs || ""} placeholder="Escriba las observaciones de la revisión…"
+                onChange={(e) => poner({ revisionObs: e.target.value })} />
+            </div>
+          )}
+          <div className="form-grid">
+            <div className="campo"><label htmlFor="c_revisadoPor">Revisado por</label>
+              <input id="c_revisadoPor" className="input" value={datos.revisadoPor || ""} onChange={(e) => poner({ revisadoPor: e.target.value })} /></div>
+            <div className="campo"><label htmlFor="c_fechaRevision">Fecha de revisión</label>
+              <input id="c_fechaRevision" className="input" type="date" value={datos.fechaRevision || ""} onChange={(e) => poner({ fechaRevision: e.target.value })} /></div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
