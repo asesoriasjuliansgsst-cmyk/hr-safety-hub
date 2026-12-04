@@ -5,7 +5,7 @@ import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom
 import { AuthProvider, useAuth, empresaBloqueada } from "@/lib/auth";
 import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
-import { ConfiguracionInicial, Login, Suspendida, SinAcceso } from "@/pages/Acceso";
+import { ConfiguracionInicial, Login, Suspendida, SinAcceso, EmpresaNoDisponible } from "@/pages/Acceso";
 import SelectorSistema from "@/pages/SelectorSistema";
 
 // Las pantallas se descargan por partes: la app abre rápido y el resto
@@ -52,16 +52,17 @@ const ConClave = ({ C, p }) => { const params = useParams(); return <C key={para
 // Pantalla de carga: si tarda demasiado o la nube responde con error, explica qué pasa
 // y ofrece reintentar, reparar los datos de este equipo o cerrar sesión.
 function CargaDatos() {
-  const { logout } = useAuth();
-  const [lento, setLento] = useState(false);
+  const { pasos, usuario, esSuper, empresa } = useAuth();
+  const [segundos, setSegundos] = useState(0);
   const [error, setError] = useState(() => ultimoErrorNube);
   const [reparando, setReparando] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setLento(true), 15000);
+    const t = setInterval(() => setSegundos((s) => s + 1), 1000);
     const f = (e) => setError(e.detail);
     window.addEventListener("nube-error-carga", f);
-    return () => { clearTimeout(t); window.removeEventListener("nube-error-carga", f); };
+    return () => { clearInterval(t); window.removeEventListener("nube-error-carga", f); };
   }, []);
+  const lento = segundos >= 10;
   // Cuando ya tardó, se prueba la conexión con la nube para explicar la causa
   useEffect(() => {
     if (!lento || error || !modoNube) return;
@@ -71,18 +72,42 @@ function CargaDatos() {
   }, [lento, error]);
   const sinInternet = typeof navigator !== "undefined" && navigator.onLine === false;
   const mostrar = lento || !!error || sinInternet;
+  const reparar = (cerrar) => { setReparando(true); repararEquipo(cerrar); };
+
+  // Pasos del ingreso: si algo se queda pegado, se ve exactamente dónde
+  const lista = modoNube && pasos ? [
+    { t: "Conexión a internet", ok: !sinInternet },
+    { t: "Sesión guardada en el equipo", ok: pasos.sesion },
+    ...(pasos.conSesion ? [
+      { t: "Perfil del usuario", ok: pasos.perfil },
+      { t: "Datos de la nube", ok: pasos.datos },
+      ...(usuario && !esSuper ? [{ t: "Empresa", ok: !!empresa }] : []),
+    ] : []),
+  ] : [];
+  const actual = lista.findIndex((x) => !x.ok);
+
   return (
     <CargandoMarca texto={reparando ? "Reparando…" : "Cargando datos…"}>
+      {segundos >= 3 && !reparando && lista.length > 0 && (
+        <ul className="carga-pasos">
+          {lista.map((x, i) => (
+            <li key={x.t} className={x.ok ? "ok" : i === actual ? "actual" : ""}>
+              <span>{x.ok ? "✓" : i === actual ? "…" : "·"}</span>{x.t}
+            </li>
+          ))}
+          <li className="muted" style={{ fontSize: 12 }}>{segundos} s</li>
+        </ul>
+      )}
       {mostrar && !reparando && (
         <div className="carga-ayuda">
           <b>{error || sinInternet ? "No se pudieron cargar los datos" : "La carga está tardando más de lo normal"}</b>
           <p>{sinInternet ? "Este equipo no tiene conexión a internet. Conéctese y toque «Reintentar»." : error || "Puede ser una conexión lenta. Espere un momento o pruebe las opciones de abajo."}</p>
           <div className="carga-botones">
             <button className="btn" onClick={() => location.reload()}><RefreshCw size={16} />Reintentar</button>
-            <button className="btn gris" onClick={() => { setReparando(true); repararEquipo(); }} title="Borra solo la copia guardada en este equipo y la vuelve a descargar de la nube"><Wrench size={16} />Reparar este equipo</button>
-            {modoNube && <button className="btn gris" onClick={logout}><LogOut size={16} />Cerrar sesión</button>}
+            <button className="btn gris" onClick={() => reparar(false)} title="Borra solo la copia guardada en este equipo y la vuelve a descargar de la nube"><Wrench size={16} />Reparar este equipo</button>
+            {modoNube && <button className="btn gris" onClick={() => reparar(true)}><LogOut size={16} />Reparar y volver a ingresar</button>}
           </div>
-          <p className="muted" style={{ fontSize: 12 }}>«Reparar este equipo» no borra información de la nube: solo la copia local de este navegador.</p>
+          <p className="muted" style={{ fontSize: 12 }}>Ninguna opción borra información de la nube: solo la copia guardada en este navegador. «Reparar y volver a ingresar» también le pide de nuevo usuario y contraseña.</p>
         </div>
       )}
     </CargandoMarca>
@@ -90,7 +115,7 @@ function CargaDatos() {
 }
 
 function Pantallas() {
-  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso, sistema, puedeVer } = useAuth();
+  const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso, sistema, puedeVer, empresaFaltante } = useAuth();
   // Con la sesión abierta, se traen por detrás todas las pantallas para que abran al instante
   useEffect(() => {
     if (!usuario) return;
@@ -102,6 +127,7 @@ function Pantallas() {
   if (cargando) return <CargaDatos />;
   if (totalUsuarios === 0) return <ConfiguracionInicial />;
   if (!usuario) return <Login />;
+  if (empresaFaltante) return <EmpresaNoDisponible />;
   if (!esSuper && empresaBloqueada(empresa)) return <Suspendida />;
   // Al iniciar sesión se elige el sistema: SG-SST, Recursos Humanos o PESV
   if (!sistema || !puedeVer(sistema)) return <SelectorSistema />;

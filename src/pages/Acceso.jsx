@@ -210,6 +210,21 @@ export function ConfiguracionInicial() {
   );
 }
 
+// La empresa del usuario no existe o no se pudo leer
+export function EmpresaNoDisponible() {
+  const { logout } = useAuth();
+  const marca = useMarca();
+  return (
+    <Marco>
+      <div className="login-estado" style={{ background: "var(--naranja)" }}><Lock size={30} /></div>
+      <h1 className="login-titulo">Empresa no disponible</h1>
+      <p className="login-sub">No se encontró la empresa asignada a su usuario. Puede que haya sido eliminada o que no haya conexión. Comuníquese con {marca.nombre}.</p>
+      {ultimoErrorNube && <p className="error" style={{ marginBottom: 14 }}>Detalle: {ultimoErrorNube}</p>}
+      <button className="login-boton gris" onClick={logout}><LogOut size={18} />Cerrar sesión</button>
+    </Marco>
+  );
+}
+
 export function Suspendida() {
   const { empresa, logout } = useAuth();
   const marca = useMarca();

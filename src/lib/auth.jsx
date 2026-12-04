@@ -200,7 +200,14 @@ function useSesionNube() {
   const [datosListos, setDatosListos] = useState(false);
   const sincronizado = useRef("");
 
-  useEffect(() => (modoNube ? escucharSesion(setFbUser) : undefined), []);
+  useEffect(() => {
+    if (!modoNube) return;
+    // Si el navegador no responde con la sesión guardada en 8 s, se muestra el ingreso
+    // (en algunos iPhone el almacenamiento del navegador se queda bloqueado)
+    const t = setTimeout(() => setFbUser((u) => (u === undefined ? null : u)), 8000);
+    const fin = escucharSesion((u) => { clearTimeout(t); setFbUser(u); });
+    return () => { clearTimeout(t); fin(); };
+  }, []);
 
   useEffect(() => {
     if (!modoNube || fbUser === undefined) return;
@@ -245,6 +252,8 @@ function useSesionNube() {
     totalUsuarios: fbUser ? 1 : hayAdmin === false ? 0 : 1,
     cargando: fbUser === undefined || (fbUser && perfil === undefined) || (!fbUser && hayAdmin === null) || (!!fbUser && !!activo && !datosListos),
     sinAcceso: !!fbUser && perfil !== undefined && !activo,
+    // Para la pantalla de carga: en qué paso va el ingreso
+    pasos: { sesion: fbUser !== undefined, conSesion: !!fbUser, perfil: perfil !== undefined, datos: datosListos },
   };
 }
 
@@ -254,13 +263,20 @@ export function AuthProvider({ children }) {
   const [empresaSel, setEmpresaSel] = useState(() => leer("empresaSel"));
   const esSuper = usuario?.rol === "superadmin";
   const empresaId = esSuper ? empresaSel : usuario?.empresaId;
-  const empresa = useLiveQuery(() => (empresaId ? db.empresas.get(empresaId) : null), [empresaId], undefined);
+  // null = la empresa no existe en este equipo. (Antes quedaba "sin respuesta" y la app
+  // se quedaba cargando para siempre si la empresa elegida había sido eliminada.)
+  // (Se guarda a qué empresa corresponde la respuesta para no usar la de la empresa anterior.)
+  const empresaRes = useLiveQuery(() => (empresaId ? db.empresas.get(empresaId).then((e) => ({ id: empresaId, e: e ?? null })) : { id: null, e: null }), [empresaId], undefined);
+  const empresa = empresaRes === undefined || empresaRes.id !== (empresaId || null) ? undefined : empresaRes.e;
 
   const elegirEmpresa = useCallback((id) => { escribir("empresaSel", id); setEmpresaSel(id); }, []);
 
   // En un equipo nuevo, el administrador abre automáticamente la primera empresa
   const primera = useLiveQuery(() => (esSuper && !empresaSel ? db.empresas.orderBy("nombre").first() : null), [esSuper, empresaSel], null);
   useEffect(() => { if (primera?.id) elegirEmpresa(primera.id); }, [primera?.id, elegirEmpresa]);
+  // Si la empresa que el administrador tenía abierta ya no existe, se abre otra
+  const datosBajados = sesion.pasos ? sesion.pasos.datos : true;
+  useEffect(() => { if (esSuper && empresaSel && empresa === null && datosBajados) elegirEmpresa(null); }, [esSuper, empresaSel, empresa, datosBajados, elegirEmpresa]);
 
   // ¿Puede ver este módulo/submódulo/informe?
   const puedeVer = useCallback((mod, sub) => {
@@ -298,10 +314,13 @@ export function AuthProvider({ children }) {
   const puedeInforme = useCallback((tipo) => esSuper || empresa?.permisos?.informes?.[tipo] !== false, [esSuper, empresa]);
   const puedeEditar = esSuper || usuario?.rol === "editor";
   // En la nube, la empresa del usuario puede tardar un momento en llegar
-  const cargando = sesion.cargando || (usuario && empresaId && empresa === undefined) || (modoNube && usuario && !esSuper && empresaId && !empresa);
+  // (si ya bajaron los datos y la empresa no aparece, no se espera más: se avisa)
+  const datosOk = sesion.pasos ? sesion.pasos.datos : true;
+  const cargando = sesion.cargando || (usuario && empresaId && empresa === undefined) || (modoNube && usuario && !esSuper && empresaId && !empresa && !datosOk);
+  const empresaFaltante = !!(modoNube && usuario && !esSuper && empresaId && empresa === null && datosOk);
 
   return (
-    <AuthCtx.Provider value={{ ...sesion, login: entrar, logout: salirTodo, saludo, cerrarSaludo, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, modoNube, sistema, elegirSistema }}>
+    <AuthCtx.Provider value={{ ...sesion, login: entrar, logout: salirTodo, saludo, cerrarSaludo, usuario, esSuper, empresa, empresaId, elegirEmpresa, puedeVer, puedeInforme, puedeEditar, cargando, empresaFaltante, modoNube, sistema, elegirSistema }}>
       {children}
     </AuthCtx.Provider>
   );
