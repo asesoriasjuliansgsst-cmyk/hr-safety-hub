@@ -430,7 +430,7 @@ export function CargandoMarca({ texto = "Cargando…", superpuesto = false, chil
 export function PantallaSaludo({ saludo, onCerrar }) {
   const marca = useMarca();
   const bienvenida = saludo.tipo === "bienvenida";
-  const duracion = bienvenida ? 6000 : 5000;
+  const duracion = bienvenida ? 3500 : 3000;
   const [saliendo, setSaliendo] = useState(false);
   const cerrar = useCallback(() => { setSaliendo(true); setTimeout(onCerrar, 350); }, [onCerrar]);
   useEffect(() => { const t = setTimeout(cerrar, duracion); return () => clearTimeout(t); }, [cerrar, duracion]);

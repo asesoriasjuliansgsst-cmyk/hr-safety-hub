@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
-import { aplicarTema } from "./pages/Ajustes.jsx";
+import { aplicarTema } from "./lib/tema";
 import "@fontsource/jost/400.css";
 import "@fontsource/jost/500.css";
 import "@fontsource/jost/600.css";
