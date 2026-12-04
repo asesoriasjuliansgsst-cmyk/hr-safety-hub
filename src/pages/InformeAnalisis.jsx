@@ -4,7 +4,7 @@
 //  una lectura redactada automáticamente y recomendaciones.
 // =====================================================================
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { ChevronLeft, BookOpenText, Lightbulb, Info, X, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -57,10 +57,14 @@ export default function InformeAnalisis() {
   const trabajadores = useTrabajadores(empresaId);
   const vehiculos = useVehiculos(empresaId);
   const areas = useAreas(empresaId);
-  const [anio, setAnio] = useState(new Date().getFullYear());
-  const [mes, setMes] = useState(new Date().getMonth() + 1);
+  // Puede abrirse ya filtrado (por ejemplo, desde «Generar informe individual» en Control de Ausentismo)
+  const [sp] = useSearchParams();
+  const num = (k, d) => (sp.get(k) !== null && !isNaN(Number(sp.get(k))) ? Number(sp.get(k)) : d);
+  const volver = sp.get("volver");
+  const [anio, setAnio] = useState(() => num("anio", new Date().getFullYear()));
+  const [mes, setMes] = useState(() => num("mes", new Date().getMonth() + 1));
   const [area, setArea] = useState("");
-  const [trabajadorId, setTrabajadorId] = useState("");
+  const [trabajadorId, setTrabajadorId] = useState(() => sp.get("t") || "");
   const [notas, setNotas] = useState("");
 
   // Solo lo que la empresa tiene habilitado
@@ -101,9 +105,9 @@ export default function InformeAnalisis() {
 
   return (
     <>
-      <Volver />
+      <Volver a={volver} />
       <div className="cabecera no-imprimir" style={{ marginTop: 8 }}>
-        <h1 className="titulo-grande">Informe general con análisis</h1>
+        <h1 className="titulo-grande">{trabajador ? "Informe individual de ausentismo" : "Informe general con análisis"}</h1>
         <BotonesInforme onExcel={excel} />
       </div>
 
@@ -119,7 +123,7 @@ export default function InformeAnalisis() {
         </div>
       </FiltroPeriodo>
 
-      <EncabezadoInforme empresa={empresa} codigo="INF-GEN-02" titulo="Informe general de gestión con análisis" detalle={detalle} />
+      <EncabezadoInforme empresa={empresa} codigo={trabajador ? "INF-AUS-IND" : "INF-GEN-02"} titulo={trabajador ? "Informe individual de ausentismo" : "Informe general de gestión con análisis"} detalle={detalle} />
 
       <div className="kpis">
         <Kpi etiqueta="Eventos de ausentismo" valor={fmtNum(A.eventos)} icono="CalendarX" color="#FF9500" pie={`${fmtNum(res.previo.eventos)} en el periodo anterior`} />
@@ -233,4 +237,8 @@ export function TablaSinAusentismo({ lista, total, onExcel }) {
   );
 }
 
-const Volver = () => <Link className="volver no-imprimir" to="/informes"><ChevronLeft size={20} />Informes</Link>;
+// Vuelve a donde se abrió el informe (solo rutas internas de la app)
+const Volver = ({ a }) => {
+  const destino = a && a.startsWith("/") && !a.startsWith("//") ? a : "/informes";
+  return <Link className="volver no-imprimir" to={destino}><ChevronLeft size={20} />{destino === "/informes" ? "Informes" : "Volver"}</Link>;
+};
