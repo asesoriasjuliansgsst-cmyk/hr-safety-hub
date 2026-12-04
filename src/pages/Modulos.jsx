@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link, useParams, Navigate } from "react-router-dom";
-import { Plus, ChevronLeft } from "lucide-react";
+import { Link, useParams, Navigate, useNavigate } from "react-router-dom";
+import { Plus, ChevronLeft, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
-import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, Hoja, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 import { TablaSinAusentismo, filasSinAusentismo } from "./InformeAnalisis";
@@ -67,7 +67,8 @@ export function Modulo() {
 
 export function Submodulo() {
   const { mod, sub } = useParams();
-  const { empresaId, puedeVer, puedeEditar } = useAuth();
+  const { empresaId, puedeVer, puedeEditar, puedeInforme } = useAuth();
+  const [informeInd, setInformeInd] = useState(false);
   const registros = useRegistrosEmpresa(empresaId);
   const trabajadores = useTrabajadores(empresaId);
   const vehiculos = useVehiculos(empresaId);
@@ -116,6 +117,7 @@ export function Submodulo() {
       <div className="cabecera" style={{ marginTop: 8 }}>
         <div className="fila-flex"><Tile icono={s.icono} color={s.color} grande /><h1 className="titulo-grande" style={{ fontSize: 28 }}>{s.nombre}</h1></div>
         <div className="acciones">
+          {esAusentismo && puedeInforme("general") && <button className="btn gris" onClick={() => setInformeInd(true)}><UserRound size={16} />Generar informe individual</button>}
           <button className="btn gris" onClick={() => exportarExcel(`${s.clave}_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, [{ nombre: s.nombre, filas: filasExcel(s, lista, mapas) }])}><FileSpreadsheet size={16} />Excel</button>
           {puedeEditar && <button className="btn" onClick={() => setForm({})}><Plus size={18} />Nuevo</button>}
         </div>
@@ -164,6 +166,42 @@ export function Submodulo() {
       )}
       {!(vista === "sin" && esAusentismo) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
       {form && <RegistroForm modulo={mod} sub={s} registro={form.registro} onCerrar={() => setForm(null)} />}
+      {informeInd && <InformeIndividual trabajadores={trabajadores} anio={anio} mes={mes} volver={`/m/${mod}/${sub}`} onCerrar={() => setInformeInd(false)} />}
     </>
+  );
+}
+
+// Elegir trabajador y periodo para el informe individual de ausentismo
+function InformeIndividual({ trabajadores, anio: a0, mes: m0, volver, onCerrar }) {
+  const nav = useNavigate();
+  const [tId, setTId] = useState("");
+  const [anio, setAnio] = useState(a0);
+  const [mes, setMes] = useState(m0);
+  const [error, setError] = useState("");
+  function generar(e) {
+    e.preventDefault();
+    if (!tId) return setError("Seleccione el trabajador.");
+    nav(`/informes/analisis?t=${encodeURIComponent(tId)}&anio=${anio}&mes=${mes}&volver=${encodeURIComponent(volver)}`);
+  }
+  const anios = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() + 1 - i);
+  return (
+    <Hoja titulo="Informe individual" onCerrar={onCerrar}>
+      <form onSubmit={generar} style={{ display: "grid", gap: 14 }}>
+        <p className="muted" style={{ margin: 0 }}>Genera el informe de ausentismo de un trabajador con indicadores, detalle de ausencias, lectura y recomendaciones. Se puede imprimir, guardar en PDF o exportar a Excel.</p>
+        <div className="campo"><label>Trabajador *</label>
+          <SelectorTrabajador valor={tId} onChange={(v) => { setTId(v); setError(""); }} trabajadores={trabajadores} requerido />
+        </div>
+        <div className="form-grid">
+          <div className="campo"><label htmlFor="ii-anio">Año</label>
+            <select id="ii-anio" className="select" value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          </div>
+          <div className="campo"><label htmlFor="ii-mes">Mes</label>
+            <select id="ii-mes" className="select" value={mes} onChange={(e) => setMes(Number(e.target.value))}><option value={0}>Todo el año</option>{MESES.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}</select>
+          </div>
+        </div>
+        {error && <div className="error">{error}</div>}
+        <button className="btn bloque"><UserRound size={18} />Generar informe</button>
+      </form>
+    </Hoja>
   );
 }
