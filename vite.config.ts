@@ -42,6 +42,21 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ].filter(Boolean),
+  build: {
+    // Librerías en archivos separados: se guardan en el equipo y no se vuelven a
+    // descargar cuando solo cambia el código de la app
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (/[\\/](firebase|@firebase)[\\/]/.test(id)) return "firebase";
+          if (/[\\/](recharts|d3-[a-z-]+|victory-vendor|recharts-scale|decimal\.js-light)[\\/]/.test(id)) return "graficas";
+          if (/[\\/](react|react-dom|react-router|react-router-dom|scheduler|@remix-run)[\\/]/.test(id)) return "react";
+          if (/[\\/](dexie|dexie-react-hooks)[\\/]/.test(id)) return "dexie";
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

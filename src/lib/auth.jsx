@@ -195,7 +195,8 @@ function useSesionLocal() {
 function useSesionNube() {
   const [fbUser, setFbUser] = useState(undefined);
   const [perfil, setPerfil] = useState(undefined);
-  const [hayAdmin, setHayAdmin] = useState(null);
+  // Si este equipo ya sabe que existe el administrador, la pantalla de ingreso sale de inmediato
+  const [hayAdmin, setHayAdmin] = useState(() => { try { return localStorage.getItem("hayAdmin") === "1" ? true : null; } catch { return null; } });
   const [datosListos, setDatosListos] = useState(false);
   const sincronizado = useRef("");
 
@@ -203,7 +204,7 @@ function useSesionNube() {
 
   useEffect(() => {
     if (!modoNube || fbUser === undefined) return;
-    if (!fbUser) { setPerfil(null); sincronizado.current = ""; hayAdministrador().then(setHayAdmin); cargarMarcaPublica(); return; }
+    if (!fbUser) { setPerfil(null); sincronizado.current = ""; hayAdministrador().then((h) => { setHayAdmin(h); try { h ? localStorage.setItem("hayAdmin", "1") : localStorage.removeItem("hayAdmin"); } catch { /* */ } }); cargarMarcaPublica(); return; }
     setPerfil(undefined);
     // includeMetadataChanges: avisa también cuando el servidor confirma que el perfil ya no existe
     return onSnapshot(perfilDoc(fbUser.uid), { includeMetadataChanges: true }, (d) => {
@@ -222,9 +223,17 @@ function useSesionNube() {
     const clave = perfil.id + "|" + perfil.rol + "|" + perfil.empresaId;
     if (sincronizado.current === clave) return;
     sincronizado.current = clave;
-    setDatosListos(false);
-    // Mientras baja la información se muestra el círculo de carga con el logo
-    Promise.resolve(iniciarSincronizacion(perfil)).finally(() => setDatosListos(true));
+    // Si este equipo ya tiene los datos de este usuario, se entra de inmediato
+    // y la sincronización con la nube sigue por detrás.
+    const marcaLocal = "datosLocales:" + perfil.id;
+    let hayLocal = false;
+    try { hayLocal = localStorage.getItem("ultimoUid") === perfil.id && localStorage.getItem(marcaLocal) === "1"; } catch { /* */ }
+    setDatosListos(hayLocal);
+    // La primera vez se muestra el círculo de carga mientras baja la información
+    Promise.resolve(iniciarSincronizacion(perfil)).finally(() => {
+      setDatosListos(true);
+      try { localStorage.setItem(marcaLocal, "1"); } catch { /* */ }
+    });
   }, [perfil]);
 
   const login = useCallback((u, c, recordar) => ingresar(u, c, recordar), []);

@@ -347,6 +347,8 @@ async function aplicarRemoto(tabla, puts, borrados) {
 }
 
 export async function limpiarLocal() {
+  // Sin datos locales: el próximo ingreso espera la descarga y vuelve a pedir todo
+  try { Object.keys(localStorage).filter((k) => k.startsWith("datosLocales:") || k.startsWith("claveDatos:")).forEach((k) => localStorage.removeItem(k)); } catch { /* */ }
   await db.transaction("rw", TABLAS_NUBE.map((t) => db.table(t)), async (tx) => {
     tx.__remoto = true;
     for (const t of TABLAS_NUBE) await db.table(t).clear();
@@ -421,7 +423,11 @@ export async function iniciarSincronizacion(perfil) {
   let avisado = false;
   const primeraLista = () => { if (!avisado) { avisado = true; espera.listo(); } };
   cancelar.push(escucharDocumento("config", doc(fs, "config", "marca")));
+  // La clave de permisos se recuerda en el equipo: si no cambió, no se borra ni se vuelve a bajar todo
+  const memoria = "claveDatos:" + perfil.id + ":" + E;
   let claveActual = "";
+  try { claveActual = localStorage.getItem(memoria) || ""; } catch { /* */ }
+  let primeraVez = true;
   // Cuando cambian los permisos o el estado de la empresa, se vuelven a pedir los datos
   cancelar.push(onSnapshot(doc(fs, "empresas", E), async (d) => {
     if (!d.exists()) return;
@@ -430,16 +436,21 @@ export async function iniciarSincronizacion(perfil) {
     const modulos = Object.entries(emp.permisos?.modulos || {}).filter(([, v]) => v.activo).map(([k]) => k).sort();
     const habil = estaHabilitada(emp);
     const clave = habil + "|" + modulos.join(",");
-    if (clave === claveActual) return;
+    const igual = clave === claveActual;
+    if (igual && !primeraVez) return;
+    primeraVez = false;
     claveActual = clave;
+    try { localStorage.setItem(memoria, clave); } catch { /* */ }
     cancelarDatos.forEach((f) => f());
     cancelarDatos = [];
-    // Se borra lo local y se vuelve a bajar solo lo permitido
-    await db.transaction("rw", db.trabajadores, db.registros, async (tx) => {
-      tx.__remoto = true;
-      await db.trabajadores.clear();
-      await db.registros.clear();
-    });
+    // Si cambiaron los permisos se borra lo local y se vuelve a bajar solo lo permitido
+    if (!igual) {
+      await db.transaction("rw", db.trabajadores, db.registros, async (tx) => {
+        tx.__remoto = true;
+        await db.trabajadores.clear();
+        await db.registros.clear();
+      });
+    }
     if (!habil) return primeraLista();
     const datos = esperarTodos(1 + modulos.length);
     datos.p.then(primeraLista);

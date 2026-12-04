@@ -10,13 +10,8 @@ import { Segmentado, Tile, useAviso, useDialogo } from "@/components/app/ui";
 import { CambiarClave } from "./Admin";
 
 const leerTema = () => { try { return localStorage.getItem("tema") || "auto"; } catch { return "auto"; } };
-export function aplicarTema(t) {
-  if (t === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", t);
-}
-
-let eventoInstalar = null;
-if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); eventoInstalar = e; });
+import { aplicarTema, pedirInstalacion } from "@/lib/tema";
+export { aplicarTema };
 
 export default function Ajustes() {
   const { usuario, esSuper, empresaId, empresa } = useAuth();
@@ -60,8 +55,7 @@ export default function Ajustes() {
   }
 
   async function instalar() {
-    if (eventoInstalar) { eventoInstalar.prompt(); eventoInstalar = null; }
-    else dialogo.informar({ titulo: "Instalar la app", mensaje: "iPhone / iPad: en Safari toque Compartir (cuadro con flecha) y elija «Agregar a inicio».\n\nAndroid o computador: abra el menú del navegador (⋮) y elija «Instalar aplicación».", boton: "Entendido" });
+    if (!pedirInstalacion()) dialogo.informar({ titulo: "Instalar la app", mensaje: "iPhone / iPad: en Safari toque Compartir (cuadro con flecha) y elija «Agregar a inicio».\n\nAndroid o computador: abra el menú del navegador (⋮) y elija «Instalar aplicación».", boton: "Entendido" });
   }
 
   return (

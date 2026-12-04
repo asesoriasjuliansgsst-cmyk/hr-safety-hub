@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { RefreshCw, Wrench, LogOut } from "lucide-react";
 import { modoNube, ultimoErrorNube, repararEquipo, diagnosticarNube } from "@/lib/nube";
 import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
@@ -6,15 +6,44 @@ import { AuthProvider, useAuth, empresaBloqueada } from "@/lib/auth";
 import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
 import { ConfiguracionInicial, Login, Suspendida, SinAcceso } from "@/pages/Acceso";
-import { EstadoGeneral, Historial, Indicadores, PerfilSociodemografico, Cumpleanos } from "@/pages/Paneles";
-import Trabajadores, { TrabajadorDetalle } from "@/pages/Trabajadores";
-import { ListaModulos, Submodulo } from "@/pages/Modulos";
-import InformeAnalisis from "@/pages/InformeAnalisis";
-import Informes, { InformeModulo, InformeTrabajador, InformeAreas, InformeGeneral } from "@/pages/Informes";
-import Empresas, { EmpresaDetalle } from "@/pages/Admin";
-import Ajustes from "@/pages/Ajustes";
-import Usuarios from "@/pages/Usuarios";
 import SelectorSistema from "@/pages/SelectorSistema";
+
+// Las pantallas se descargan por partes: la app abre rápido y el resto
+// se trae por detrás apenas el usuario entra (queda guardado para usar sin internet).
+const CARGADORES = {
+  paneles: () => import("@/pages/Paneles"),
+  trabajadores: () => import("@/pages/Trabajadores"),
+  modulos: () => import("@/pages/Modulos"),
+  analisis: () => import("@/pages/InformeAnalisis"),
+  informes: () => import("@/pages/Informes"),
+  admin: () => import("@/pages/Admin"),
+  ajustes: () => import("@/pages/Ajustes"),
+  usuarios: () => import("@/pages/Usuarios"),
+};
+const perezoso = (archivo, nombre = "default") => lazy(() => CARGADORES[archivo]().then((m) => ({ default: m[nombre] })));
+const precargarTodo = () => Object.values(CARGADORES).forEach((f) => f().catch(() => {}));
+const EstadoGeneral = perezoso("paneles", "EstadoGeneral");
+const Historial = perezoso("paneles", "Historial");
+const Indicadores = perezoso("paneles", "Indicadores");
+const PerfilSociodemografico = perezoso("paneles", "PerfilSociodemografico");
+const Cumpleanos = perezoso("paneles", "Cumpleanos");
+const Trabajadores = perezoso("trabajadores");
+const TrabajadorDetalle = perezoso("trabajadores", "TrabajadorDetalle");
+const ListaModulos = perezoso("modulos", "ListaModulos");
+const Submodulo = perezoso("modulos", "Submodulo");
+const InformeAnalisis = perezoso("analisis");
+const Informes = perezoso("informes");
+const InformeModulo = perezoso("informes", "InformeModulo");
+const InformeTrabajador = perezoso("informes", "InformeTrabajador");
+const InformeAreas = perezoso("informes", "InformeAreas");
+const InformeGeneral = perezoso("informes", "InformeGeneral");
+const Empresas = perezoso("admin");
+const EmpresaDetalle = perezoso("admin", "EmpresaDetalle");
+const Ajustes = perezoso("ajustes");
+const Usuarios = perezoso("usuarios");
+
+// Mientras llega una pantalla (solo la primera vez) se ve un círculo pequeño
+const CargaPantalla = () => <div className="carga-pantalla" role="status" aria-label="Cargando"><span className="spinner" /></div>;
 import { CargandoMarca, PantallaSaludo } from "@/components/app/ui";
 
 // Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
@@ -62,6 +91,12 @@ function CargaDatos() {
 
 function Pantallas() {
   const { cargando, totalUsuarios, usuario, esSuper, empresa, empresaId, sinAcceso, sistema, puedeVer } = useAuth();
+  // Con la sesión abierta, se traen por detrás todas las pantallas para que abran al instante
+  useEffect(() => {
+    if (!usuario) return;
+    const id = (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(precargarTodo);
+    return () => (window.cancelIdleCallback || clearTimeout)(id);
+  }, [usuario]);
 
   if (sinAcceso) return <SinAcceso />;
   if (cargando) return <CargaDatos />;
@@ -73,6 +108,7 @@ function Pantallas() {
 
   return (
     <Shell>
+      <Suspense fallback={<CargaPantalla />}>
       <Routes key={empresaId || "sin"}>
         <Route path="/" element={<Navigate to={`/m/${sistema}`} replace />} />
         <Route path="/trabajadores" element={<Trabajadores />} />
@@ -97,6 +133,7 @@ function Pantallas() {
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </Shell>
   );
 }
