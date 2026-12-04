@@ -19,7 +19,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   connectFirestoreEmulator, collection, doc, getDoc, getDocFromServer, setDoc, deleteDoc, onSnapshot, query, where, writeBatch,
-  terminate, clearIndexedDbPersistence,
+  terminate,
 } from "firebase/firestore";
 import { FIREBASE_CONFIG } from "./firebase-config";
 import { db } from "./db";
@@ -96,13 +96,31 @@ export async function diagnosticarNube(ms = 8000) {
 
 // Borra los datos guardados en este equipo (no los de la nube) y vuelve a descargar todo.
 // Sirve cuando la información local quedó dañada o la app quedó en una versión vieja.
-export async function repararEquipo() {
+// Espera una tarea como máximo "ms" milisegundos (para que nada se quede colgado)
+export const conTiempo = (promesa, ms) => Promise.race([Promise.resolve(promesa).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+
+// Borra una base de datos del navegador sin quedarse esperando si otra pestaña la tiene abierta
+const borrarBase = (nombre) => new Promise((r) => {
+  try { const q = indexedDB.deleteDatabase(nombre); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch { r(); }
+});
+
+// cerrarSesion = true también olvida la sesión guardada en este equipo
+export async function repararEquipo(cerrarSesion = false) {
+  // Pase lo que pase, la página se recarga en máximo 8 segundos
+  const seguro = setTimeout(() => location.reload(), 8000);
   try { detenerSincronizacion(); } catch { /* */ }
-  try { if (fs) { await terminate(fs); await clearIndexedDbPersistence(fs); } } catch { /* */ }
-  try { db.close(); await db.delete(); } catch { /* */ }
-  try { localStorage.removeItem("ultimoUid"); } catch { /* */ }
-  try { for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister(); } catch { /* */ }
-  try { for (const k of (await caches?.keys?.()) || []) await caches.delete(k); } catch { /* */ }
+  try { Object.keys(localStorage).filter((k) => /^(ultimoUid|datosLocales:|claveDatos:|hayAdmin|empresaSel)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* */ }
+  if (fs) await conTiempo(terminate(fs), 1500);
+  try { db.close(); } catch { /* */ }
+  let nombres = [];
+  try { nombres = ((await conTiempo(indexedDB.databases?.(), 1000)) || []).map((d) => d.name); } catch { /* */ }
+  const borrar = nombres.filter((n) => n && (n.startsWith("firestore/") || n === db.name || (cerrarSesion && n === "firebaseLocalStorageDb")));
+  if (!borrar.includes(db.name)) borrar.push(db.name);
+  if (cerrarSesion && !borrar.includes("firebaseLocalStorageDb")) borrar.push("firebaseLocalStorageDb");
+  await conTiempo(Promise.all(borrar.map(borrarBase)), 3000);
+  await conTiempo((async () => { for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister(); })(), 1500);
+  await conTiempo((async () => { for (const k of (await caches?.keys?.()) || []) await caches.delete(k); })(), 1500);
+  clearTimeout(seguro);
   location.reload();
 }
 export const traducirError = (e) => new Error(mensajesError[e?.code] || e?.message || "Ocurrió un error.");
@@ -120,8 +138,11 @@ export async function ingresar(usuario, clave, recordar = true) {
 
 export async function salir() {
   detenerSincronizacion();
-  await signOut(auth);
-  await limpiarLocal();
+  let listo = false;
+  await conTiempo(signOut(auth).then(() => { listo = true; }), 4000);
+  // Si el navegador no responde, se borra la sesión guardada a la fuerza
+  if (!listo) return repararEquipo(true);
+  await conTiempo(limpiarLocal(), 3000);
 }
 
 // Trae el nombre y logo de la consultora para la pantalla de ingreso
@@ -369,7 +390,7 @@ function escucharColeccion(tabla, q, alError, alPrimera) {
 }
 
 // Espera la primera bajada de datos (máximo unos segundos, por si no hay conexión)
-function esperarTodos(n, maxMs = 12000) {
+function esperarTodos(n, maxMs = 8000) {
   let resolver;
   const p = new Promise((r) => { resolver = r; });
   let faltan = n;
@@ -406,10 +427,10 @@ export async function iniciarSincronizacion(perfil) {
   let ultimo = null;
   try { ultimo = localStorage.getItem("ultimoUid"); } catch { /* sin almacenamiento */ }
   if (ultimo !== perfil.id) {
-    await limpiarLocal();
+    await conTiempo(limpiarLocal(), 4000);
     try { localStorage.setItem("ultimoUid", perfil.id); } catch { /* sin almacenamiento */ }
   }
-  await aplicarRemoto("usuarios", [perfil], []);
+  await conTiempo(aplicarRemoto("usuarios", [perfil], []), 3000);
 
   if (perfil.rol === "superadmin") {
     const espera = esperarTodos(TABLAS_NUBE.length);
