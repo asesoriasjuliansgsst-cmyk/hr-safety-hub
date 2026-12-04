@@ -19,6 +19,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   connectFirestoreEmulator, collection, doc, getDoc, getDocFromServer, setDoc, deleteDoc, onSnapshot, query, where, writeBatch,
+  terminate, clearIndexedDbPersistence,
 } from "firebase/firestore";
 import { FIREBASE_CONFIG } from "./firebase-config";
 import { db } from "./db";
@@ -68,7 +69,42 @@ const mensajesError = {
   "auth/too-many-requests": "Demasiados intentos. Espere unos minutos e intente de nuevo.",
   "auth/requires-recent-login": "Por seguridad, cierre sesión, vuelva a ingresar e intente de nuevo.",
   "permission-denied": "No tiene permiso para esta acción.",
+  "resource-exhausted": "Se superó el límite diario gratuito de Firebase. El servicio se restablece solo (a medianoche, hora del Pacífico) o puede activar el plan de pago «Blaze» en la consola de Firebase.",
+  "unavailable": "No se pudo conectar con el servidor de Google Cloud. Revise la conexión a internet.",
+  "failed-precondition": "Falta una configuración en Firebase (índice o base de datos).",
 };
+
+// Último error de la nube durante la carga: se muestra si la carga tarda demasiado
+export let ultimoErrorNube = "";
+export function registrarErrorNube(e, donde = "") {
+  const base = mensajesError[e?.code] || e?.message || String(e || "");
+  ultimoErrorNube = (donde ? donde + ": " : "") + base + (e?.code ? ` (${e.code})` : "");
+  window.dispatchEvent(new CustomEvent("nube-error-carga", { detail: ultimoErrorNube }));
+}
+
+// Prueba rápida de conexión con la base de datos de Google Cloud
+export async function diagnosticarNube(ms = 8000) {
+  if (!fs) return "";
+  try {
+    await Promise.race([getDocFromServer(doc(fs, "config", "sistema")), new Promise((_, r) => setTimeout(() => r({ code: "tiempo" }), ms))]);
+    return "";
+  } catch (e) {
+    if (e?.code === "tiempo" || e?.code === "unavailable") return "Este equipo no logra comunicarse con la base de datos de Google Cloud (firestore.googleapis.com). Revise el internet; si usa una red de empresa, un antivirus o un bloqueador, permita ese sitio.";
+    return (mensajesError[e?.code] || e?.message || "Error desconocido") + (e?.code ? ` (${e.code})` : "");
+  }
+}
+
+// Borra los datos guardados en este equipo (no los de la nube) y vuelve a descargar todo.
+// Sirve cuando la información local quedó dañada o la app quedó en una versión vieja.
+export async function repararEquipo() {
+  try { detenerSincronizacion(); } catch { /* */ }
+  try { if (fs) { await terminate(fs); await clearIndexedDbPersistence(fs); } } catch { /* */ }
+  try { db.close(); await db.delete(); } catch { /* */ }
+  try { localStorage.removeItem("ultimoUid"); } catch { /* */ }
+  try { for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister(); } catch { /* */ }
+  try { for (const k of (await caches?.keys?.()) || []) await caches.delete(k); } catch { /* */ }
+  location.reload();
+}
 export const traducirError = (e) => new Error(mensajesError[e?.code] || e?.message || "Ocurrió un error.");
 
 // ---------------- Sesión ----------------
@@ -327,7 +363,7 @@ function escucharColeccion(tabla, q, alError, alPrimera) {
     for (const c of snap.docChanges()) c.type === "removed" ? borrados.push(c.doc.id) : puts.push(desdeDoc(tabla, c.doc));
     await aplicarRemoto(tabla, puts, borrados);
     avisar();
-  }, (e) => { avisar(); alError?.(e); });
+  }, (e) => { registrarErrorNube(e, "Datos de " + tabla); avisar(); alError?.(e); });
 }
 
 // Espera la primera bajada de datos (máximo unos segundos, por si no hay conexión)
@@ -345,7 +381,7 @@ function escucharDocumento(tabla, ref) {
   return onSnapshot(ref, { includeMetadataChanges: true }, (d) => {
     if (d.exists()) aplicarRemoto(tabla, [desdeDoc(tabla, d)], []);
     else if (!d.metadata.fromCache) aplicarRemoto(tabla, [], [d.id]);
-  }, () => {});
+  }, (e) => registrarErrorNube(e, "Configuración"));
 }
 
 let cancelar = [];
@@ -411,7 +447,7 @@ export async function iniciarSincronizacion(perfil) {
     for (const m of modulos) {
       cancelarDatos.push(escucharColeccion("registros", query(collection(fs, "registros"), where("empresaId", "==", E), where("modulo", "==", m)), null, datos.listo));
     }
-  }, primeraLista));
+  }, (e) => { registrarErrorNube(e, "Empresa"); primeraLista(); }));
   return espera.p;
 }
 

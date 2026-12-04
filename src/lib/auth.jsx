@@ -15,7 +15,7 @@ import { permisosPorDefecto } from "./modules";
 import {
   modoNube, auth, escucharSesion, ingresar, salir, hayAdministrador, perfilDoc, onSnapshot,
   iniciarSincronizacion, crearUsuarioNube, cambiarMiClave, cargarMarcaPublica,
-  restablecerClaveNube, renombrarUsuarioNube, eliminarUsuarioNube,
+  restablecerClaveNube, renombrarUsuarioNube, eliminarUsuarioNube, registrarErrorNube,
 } from "./nube";
 
 // ---------- SHA-256 (funciona incluso sin conexión segura) ----------
@@ -209,7 +209,11 @@ function useSesionNube() {
     return onSnapshot(perfilDoc(fbUser.uid), { includeMetadataChanges: true }, (d) => {
       if (d.exists()) setPerfil({ ...d.data(), id: d.id });
       else if (!d.metadata.fromCache) setPerfil(null);
-    }, () => setPerfil(null));
+    }, (e) => {
+      registrarErrorNube(e, "Perfil del usuario");
+      // Solo sin permiso se considera "sin acceso"; otros errores (sin conexión, límite de Firebase) se muestran en la carga
+      if (e?.code === "permission-denied") setPerfil(null);
+    });
   }, [fbUser]);
 
   // Inicia la sincronización cuando se conoce el perfil (y si cambia su rol o empresa)
