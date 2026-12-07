@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES, fmtNum } from "@/lib/util";
-import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, Hoja, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
+import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, Hoja, SelectorTrabajador, TipoPill, TiempoAusente, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 import { TablaSinAusentismo, filasSinAusentismo } from "./InformeAnalisis";
@@ -191,6 +191,8 @@ export function Submodulo() {
                 <tr key={r.id} className="clic" onClick={() => setForm({ registro: r })}>
                   {cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{c.formato === "revision"
                     ? <span className={"pill " + (!r.datos?.revisado ? "naranja" : r.datos?.revisionSinObs ? "verde" : "azul")} title={r.datos?.revisionObs || ""}>{!r.datos?.revisado ? "Pendiente" : r.datos?.revisionSinObs ? "Sin observaciones" : "Con observaciones"}</span>
+                    : c.colores ? <TipoPill tipo={r.datos?.[c.clave]} />
+                    : c.detalleHorario ? <TiempoAusente datos={r.datos} />
                     : valorCampo(c, r, mapas)}</td>)}
                 </tr>
               ))}

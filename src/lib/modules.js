@@ -28,6 +28,31 @@ export const TIPOS_AUSENTISMO = [
   "Retiro por Enfermedad Común", "Suspensión", "Llegada Tarde",
 ];
 
+// Color de cada tipo de ausentismo (tomados de las paletas elegidas por el usuario)
+export const COLORES_AUSENTISMO = {
+  "Permiso Personal": "#227E9D",            // Pool Bottom
+  "Permiso Escolar": "#FFC64F",             // Saffron
+  "Grave Calamidad Doméstica": "#E23260",   // Cerise
+  "Incapacidad Médica": "#BF0034",
+  "Accidente de Trabajo": "#E64301",        // Persimmon
+  "Cita Médica": "#51ACC5",                 // Dragonfly
+  "Cita Médica Hijos": "#F2678E",           // Deep Blush
+  "Cita Terapias": "#68AF9B",
+  "Terapias": "#199181",
+  "Vacaciones": "#40E0D0",                  // Turquoise
+  "No Trabajo": "#AE3708",                  // Rust
+  "No Trabajo con Justificación": "#F5A201",
+  "Licencia de Maternidad": "#FD50A4",      // Barbie Pink
+  "Licencia de Paternidad": "#1D3A68",
+  "Hora de Lactancia": "#D35290",
+  "Licencia por Luto": "#256351",
+  "Licencia Remunerada": "#3D9E71",         // Malachite
+  "Retiro por Enfermedad Común": "#9A479D",
+  "Suspensión": "#173D3C",                  // Tiber
+  "Llegada Tarde": "#FB8007",               // Tangerine
+};
+export const colorAusentismo = (tipo) => COLORES_AUSENTISMO[tipo] || "#8E8E93";
+
 // Fechas, días y horas de una ausencia: los días y las horas se calculan solos
 const CAMPOS_TIEMPO_AUSENCIA = [
   { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
@@ -41,7 +66,7 @@ const CAMPOS_TIEMPO_AUSENCIA = [
     encabezado: { titulo: "Horario del permiso", ayuda: "Complete estos campos si el permiso fue por horas y no por día completo." } },
   { clave: "horaFin", etiqueta: "Hora de entrada", tipo: "hora", ayuda: "Hora en que regresó. Vacío = hasta la salida" },
   { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"], auto: true, ayuda: "Días calendario: se calculan solos con las fechas" },
-  { clave: "horas", etiqueta: "Tiempo ausente", tipo: "numero", metrica: true, calculo: "horasAusencia", auto: true, formato: "horasMin", ayuda: "Toque para calcularlo en horas y minutos según la jornada (sin almuerzo, domingos ni festivos)" },
+  { clave: "horas", etiqueta: "Tiempo ausente", tipo: "numero", metrica: true, calculo: "horasAusencia", auto: true, formato: "horasMin", detalleHorario: true, ayuda: "Toque para calcularlo en horas y minutos según la jornada (sin almuerzo, domingos ni festivos)" },
 ];
 
 export const MODULOS = [
@@ -82,7 +107,7 @@ export const MODULOS = [
         porTrabajador: true,
         campos: [
           // La clave "causa" se conserva para no perder los registros ya guardados
-          { clave: "causa", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO },
+          { clave: "causa", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO, colores: "ausentismo" },
           ...CAMPOS_TIEMPO_AUSENCIA,
           { clave: "diagnostico", etiqueta: "Diagnóstico (CIE-10)", tipo: "texto" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
@@ -243,7 +268,7 @@ export const MODULOS = [
       {
         clave: "ausencias", nombre: "Control de Ausentismo", icono: "CalendarX", color: "#FF9500", porTrabajador: true,
         campos: [
-          { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO },
+          { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO, colores: "ausentismo" },
           ...CAMPOS_TIEMPO_AUSENCIA,
           { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },

@@ -5,19 +5,20 @@
 // =====================================================================
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { ChevronLeft, BookOpenText, Lightbulb, Info, X, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { mapasDe, sumar } from "@/lib/registros";
 import { calcularPeriodo, redactar } from "@/lib/analisis";
 import { MESES, fmtNum, fmtFecha, nombreTrabajador, exportarExcel } from "@/lib/util";
-import { Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, SelectorTrabajador, useTrabajadores, useAreas, useVehiculos } from "@/components/app/ui";
+import { Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, SelectorTrabajador, TipoPill, useTrabajadores, useAreas, useVehiculos } from "@/components/app/ui";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
+import { colorAusentismo } from "@/lib/modules";
 
 const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const f1 = (n) => fmtNum(Math.round(n * 10) / 10);
 
-function Barras({ datos, x, y, nombre, color = "var(--azul)", horizontal }) {
+function Barras({ datos, x, y, nombre, color = "var(--azul)", horizontal, colorDe }) {
   if (!datos.some((d) => d[y] > 0)) return <div className="muted" style={{ padding: 20, textAlign: "center" }}>Sin datos para graficar</div>;
   const tip = { cursor: { fill: "var(--relleno)" }, contentStyle: { background: "var(--fondo-2)", border: "0.5px solid var(--separador)", borderRadius: 10, color: "var(--texto)" }, labelStyle: { color: "var(--texto)", fontWeight: 600 }, formatter: (v) => [fmtNum(v), nombre] };
   const eje = { fill: "var(--texto-2)", fontSize: 12 };
@@ -30,7 +31,9 @@ function Barras({ datos, x, y, nombre, color = "var(--azul)", horizontal }) {
             <XAxis type="number" allowDecimals={false} tick={eje} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey={x} width={150} tick={eje} axisLine={false} tickLine={false} />
             <Tooltip {...tip} />
-            <Bar dataKey={y} fill={color} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false} />
+            <Bar dataKey={y} fill={color} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
+              {colorDe && datos.map((d) => <Cell key={d[x]} fill={colorDe(d[x])} />)}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -156,7 +159,7 @@ export default function InformeAnalisis() {
         </div>
         <div>
           <div className="h2">Días perdidos por tipo</div>
-          <div className="tarjeta"><Barras horizontal datos={A.porTipo.slice(0, 8).map((x) => ({ nombre: x.nombre, Días: x.dias }))} x="nombre" y="Días" nombre="Días" color="#FF9500" /></div>
+          <div className="tarjeta"><Barras horizontal datos={A.porTipo.slice(0, 8).map((x) => ({ nombre: x.nombre, Días: x.dias }))} x="nombre" y="Días" nombre="Días" color="#FF9500" colorDe={colorAusentismo} /></div>
         </div>
         {!trabajador && !area && A.porArea.length > 0 && (
           <div>
@@ -171,7 +174,7 @@ export default function InformeAnalisis() {
         <div className="tabla-wrap">
           <table className="tabla">
             <thead><tr><th>Tipo</th><th className="num">Eventos</th><th className="num">Días</th><th className="num">Horas</th><th className="num">% de días</th></tr></thead>
-            <tbody>{A.porTipo.map((x) => <tr key={x.nombre}><td>{x.nombre}</td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtNum(x.horas)}</td><td className="num">{A.dias ? f1((x.dias / A.dias) * 100) : 0} %</td></tr>)}</tbody>
+            <tbody>{A.porTipo.map((x) => <tr key={x.nombre}><td><TipoPill tipo={x.nombre} /></td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtNum(x.horas)}</td><td className="num">{A.dias ? f1((x.dias / A.dias) * 100) : 0} %</td></tr>)}</tbody>
             <tfoot><tr><td>Total</td><td className="num">{A.eventos}</td><td className="num">{fmtNum(A.dias)}</td><td className="num">{fmtNum(A.horas)}</td><td className="num">100 %</td></tr></tfoot>
           </table>
         </div>
@@ -199,7 +202,7 @@ export default function InformeAnalisis() {
           <div className="tabla-wrap">
             <table className="tabla">
               <thead><tr><th>Fecha</th><th>Tipo</th><th className="num">Días</th><th className="num">Horas</th></tr></thead>
-              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td>{r.datos?.tipoAusencia || r.datos?.causa || "—"}</td><td className="num">{fmtNum(Number(r.datos?.dias) || 0)}</td><td className="num">{fmtNum(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
+              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td><TipoPill tipo={r.datos?.tipoAusencia || r.datos?.causa} /></td><td className="num">{fmtNum(Number(r.datos?.dias) || 0)}</td><td className="num">{fmtNum(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
               <tfoot><tr><td>Total</td><td /><td className="num">{fmtNum(sumar(A.aus, "dias"))}</td><td className="num">{fmtNum(sumar(A.aus, "horas"))}</td></tr></tfoot>
             </table>
           </div>
