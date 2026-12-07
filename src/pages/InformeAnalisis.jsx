@@ -63,7 +63,8 @@ export default function InformeAnalisis() {
   const volver = sp.get("volver");
   const [anio, setAnio] = useState(() => num("anio", new Date().getFullYear()));
   const [mes, setMes] = useState(() => num("mes", new Date().getMonth() + 1));
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState(() => sp.get("area") || "");
+  const deAusentismo = sp.get("tipo") === "ausentismo"; // abierto desde Control de Ausentismo
   const [trabajadorId, setTrabajadorId] = useState(() => sp.get("t") || "");
   const [notas, setNotas] = useState("");
 
@@ -107,7 +108,7 @@ export default function InformeAnalisis() {
     <>
       <Volver a={volver} />
       <div className="cabecera no-imprimir" style={{ marginTop: 8 }}>
-        <h1 className="titulo-grande">{trabajador ? "Informe individual de ausentismo" : "Informe general con análisis"}</h1>
+        <h1 className="titulo-grande">{trabajador ? "Informe individual de ausentismo" : deAusentismo ? "Informe general de ausentismo" : "Informe general con análisis"}</h1>
         <BotonesInforme onExcel={excel} />
       </div>
 
@@ -123,7 +124,7 @@ export default function InformeAnalisis() {
         </div>
       </FiltroPeriodo>
 
-      <EncabezadoInforme empresa={empresa} codigo={trabajador ? "INF-AUS-IND" : "INF-GEN-02"} titulo={trabajador ? "Informe individual de ausentismo" : "Informe general de gestión con análisis"} detalle={detalle} />
+      <EncabezadoInforme empresa={empresa} codigo={trabajador ? "INF-AUS-IND" : deAusentismo ? "INF-AUS-GEN" : "INF-GEN-02"} titulo={trabajador ? "Informe individual de ausentismo" : deAusentismo ? "Informe general de ausentismo" : "Informe general de gestión con análisis"} detalle={detalle} />
 
       <div className="kpis">
         <Kpi etiqueta="Eventos de ausentismo" valor={fmtNum(A.eventos)} icono="CalendarX" color="#FF9500" pie={`${fmtNum(res.previo.eventos)} en el periodo anterior`} />
