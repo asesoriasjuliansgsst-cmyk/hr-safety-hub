@@ -4,7 +4,7 @@
 //  a partir de reglas. El texto es una guía: debe validarlo el responsable.
 // =====================================================================
 import { sumar, trabajadoresEnMes } from "./registros";
-import { MESES, enPeriodo, fmtNum, nombreTrabajador, esPermisoPorHoras } from "./util";
+import { MESES, enPeriodo, fmtNum, nombreTrabajador, esPermisoPorHoras, fmtHorasMin } from "./util";
 
 const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const pct = (a, b) => (b ? (a / b) * 100 : 0);
@@ -110,7 +110,7 @@ export function redactar({ actual: A, previo: P, anio, mes, trabajador, area, em
     else recomendaciones.push("Reconocer el buen comportamiento de asistencia del trabajador.");
   } else {
     let t = `En ${periodo}, ${quien} registró ${plural(A.eventos, "evento", "eventos")} de ausentismo que suman ${plural(A.dias, "día", "días")}`;
-    t += A.horas ? ` y ${fmtNum(A.horas)} horas de ausencia` : "";
+    t += A.horas ? ` y ${fmtHorasMin(A.horas)} de ausencia` : "";
     if (!trabajador) t += `, con un índice de ausentismo de ${f1(A.indice)} % (días perdidos frente a los días programados de ${fmtNum(Math.round(A.promTrab))} trabajadores en promedio).`;
     else t += ".";
     lectura.push(t);
