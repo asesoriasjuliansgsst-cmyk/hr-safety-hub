@@ -131,6 +131,11 @@ export function diasEntre(inicio, fin) {
   const d = Math.round((aFecha(fin || inicio) - aFecha(inicio)) / 86400000) + 1;
   return d > 0 ? d : 0;
 }
+export function sumarDias(iso, n) {
+  if (!iso) return "";
+  const f = aFecha(iso); f.setDate(f.getDate() + (Number(n) || 0));
+  return aISO(f);
+}
 export function fechasEntre(inicio, fin) {
   const r = [];
   if (!inicio) return r;
