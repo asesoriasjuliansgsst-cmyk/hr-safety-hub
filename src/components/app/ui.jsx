@@ -6,11 +6,11 @@ import {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
   Wrench, Users, FilePenLine, TreePalm, Clock, Star, Gavel, Shirt, CarFront, Car, ClipboardList, OctagonAlert,
   X, ChevronRight, Search, Plane, ClipboardPlus, ShieldPlus, HandHeart, MoveDiagonal, Heart, FileHeart, Package, Presentation, NotebookPen, Scale, Wallet, Timer, ShieldHalf, FilePen, Cake, LayoutGrid, ChartLine, ChartColumn, UsersRound, FileText, Lock,
-  Printer, FileSpreadsheet, CheckCircle2, Inbox,
+  Printer, FileSpreadsheet, CheckCircle2, Inbox, Calculator,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
-import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia, fmtNum } from "@/lib/util";
+import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia, fmtNum, fmtHorasMin } from "@/lib/util";
 
 const ICONOS = {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
@@ -300,7 +300,7 @@ function ListaFechas({ id, valor, onChange }) {
   );
 }
 
-export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos = [], areas = [] }) {
+export function CampoForm({ def, valor, onChange, onCalcular, trabajadores = [], vehiculos = [], areas = [] }) {
   const id = "c_" + def.clave;
   let control;
   switch (def.tipo) {
@@ -341,7 +341,7 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
       break;
     case "numero":
       control = def.auto
-        ? <input id={id} className="input auto" type="text" readOnly tabIndex={-1} value={valor === "" || valor == null ? "" : fmtNum(Number(valor))} placeholder="Automático" />
+        ? <CampoAuto id={id} def={def} valor={valor} onCalcular={onCalcular} />
         : <input id={id} className="input" type="number" step="any" inputMode="decimal" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
       break;
     case "hora":
@@ -364,6 +364,25 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
       {control}
       {def.ayuda && <div className="campo-ayuda">{def.ayuda}</div>}
     </div>
+  );
+}
+
+// Número calculado: no se escribe; al tocarlo se vuelve a calcular (por ejemplo, horas y minutos ausente)
+function CampoAuto({ id, def, valor, onCalcular }) {
+  const [brillo, setBrillo] = useState(false);
+  const vacio = valor === "" || valor == null;
+  const texto = vacio ? "" : def.formato === "horasMin" ? fmtHorasMin(valor) : fmtNum(Number(valor));
+  function calcular() {
+    if (!onCalcular) return;
+    onCalcular();
+    setBrillo(true); setTimeout(() => setBrillo(false), 700);
+  }
+  if (!onCalcular || !def.calculo) return <input id={id} className="input auto" type="text" readOnly tabIndex={-1} value={texto} placeholder="Automático" />;
+  return (
+    <button id={id} type="button" className={"input auto calcular" + (brillo ? " brillo" : "")} onClick={calcular} title="Toque para calcular">
+      <span className={vacio ? "muted" : ""}>{vacio ? "Automático · toque para calcular" : texto}</span>
+      <Calculator size={17} aria-hidden="true" />
+    </button>
   );
 }
 

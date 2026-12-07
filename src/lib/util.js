@@ -114,6 +114,14 @@ export function minutosEntre(salida, entrada) {
   const m = b[0] * 60 + b[1] - (a[0] * 60 + a[1]);
   return m > 0 ? m : 0;
 }
+// Horas en decimal (ej. 2.5) → "2 h 30 min"
+export function fmtHorasMin(horas) {
+  if (horas === "" || horas == null || !Number.isFinite(Number(horas))) return "";
+  const t = Math.round(Number(horas) * 60);
+  const h = Math.floor(t / 60), m = t % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
 export function fmtDuracion(min) {
   const n = Math.round(Number(min) || 0);
   if (!n) return "0m";
