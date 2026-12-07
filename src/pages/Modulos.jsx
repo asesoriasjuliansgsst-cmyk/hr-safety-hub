@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link, useParams, Navigate, useNavigate } from "react-router-dom";
-import { Plus, ChevronLeft, UserRound } from "lucide-react";
+import { Link, useParams, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Plus, ChevronLeft, UserRound, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
-import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES } from "@/lib/util";
+import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES, fmtNum } from "@/lib/util";
 import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, Hoja, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
@@ -74,11 +74,16 @@ export function Submodulo() {
   const vehiculos = useVehiculos(empresaId);
   const areas = useAreas(empresaId);
   const mapas = useMemo(() => mapasDe(trabajadores, vehiculos), [trabajadores, vehiculos]);
-  const [anio, setAnio] = useState(new Date().getFullYear());
-  const [mes, setMes] = useState(0);
+  // Al volver de un informe se recuperan los filtros que había (trabajador, mes y año)
+  const [sp] = useSearchParams();
+  const numParam = (k, d) => (sp.get(k) !== null && !isNaN(Number(sp.get(k))) ? Number(sp.get(k)) : d);
+  const [anio, setAnio] = useState(() => numParam("anio", new Date().getFullYear()));
+  const [mes, setMes] = useState(() => numParam("mes", 0));
   const [area, setArea] = useState("");
   const [q, setQ] = useState("");
   const [rev, setRev] = useState("");
+  const [tFiltro, setTFiltro] = useState(() => sp.get("t") || ""); // trabajador elegido en Control de Ausentismo
+  const nav = useNavigate();
   const [form, setForm] = useState(null);
   const [vista, setVista] = useState("registros");
   const m = getModulo(mod);
@@ -92,10 +97,11 @@ export function Submodulo() {
       .filter((r) => r.tipo === s.clave)
       .filter((r) => todoPeriodo || enPeriodo(r.fecha, anio, mes))
       .filter((r) => !area || r.area === area)
+      .filter((r) => !tFiltro || r.trabajadorId === tFiltro)
       .filter((r) => !rev || (rev === "pendiente" ? !r.datos?.revisado : rev === "sin" ? r.datos?.revisado && r.datos?.revisionSinObs : r.datos?.revisado && !r.datos?.revisionSinObs))
       .filter((r) => !n || normalizar(nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) + " " + (mapas.trabajadores.get(r.trabajadorId)?.documento || "") + " " + Object.values(r.datos || {}).join(" ")).includes(n))
       .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
-  }, [registros, s, anio, mes, area, q, rev, mapas]);
+  }, [registros, s, anio, mes, area, q, rev, mapas, tFiltro]);
 
   // Control de ausentismo: trabajadores activos sin ninguna ausencia con los mismos filtros
   const esAusentismo = s?.clave === "ausencias" || s?.clave === "ausentismo";
@@ -107,6 +113,9 @@ export function Submodulo() {
     return { lista: activos.filter((t) => !con.has(t.id)).sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b))), total: activos.length };
   }, [esAusentismo, trabajadores, registros, s, anio, mes, area]);
 
+  // Informe individual del trabajador filtrado, con el mes y año de la pantalla
+  const abrirInforme = () => nav(`/informes/analisis?t=${encodeURIComponent(tFiltro)}&anio=${anio}&mes=${mes}&volver=${encodeURIComponent(`/m/${mod}/${sub}?t=${tFiltro}&anio=${anio}&mes=${mes}`)}`);
+
   if (!m || !s || !puedeVer(mod, sub)) return <Navigate to="/" replace />;
   if (!empresaId) return <SinEmpresa />;
   const cols = columnasDe(s);
@@ -117,7 +126,7 @@ export function Submodulo() {
       <div className="cabecera" style={{ marginTop: 8 }}>
         <div className="fila-flex"><Tile icono={s.icono} color={s.color} grande /><h1 className="titulo-grande" style={{ fontSize: 28 }}>{s.nombre}</h1></div>
         <div className="acciones">
-          {esAusentismo && puedeInforme("general") && <button className="btn gris" onClick={() => setInformeInd(true)}><UserRound size={16} />Generar informe individual</button>}
+          {esAusentismo && puedeInforme("general") && <button className="btn gris" onClick={() => (tFiltro ? abrirInforme() : setInformeInd(true))}><UserRound size={16} />Generar informe individual</button>}
           <button className="btn gris" onClick={() => exportarExcel(`${s.clave}_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, [{ nombre: s.nombre, filas: filasExcel(s, lista, mapas) }])}><FileSpreadsheet size={16} />Excel</button>
           {puedeEditar && <button className="btn" onClick={() => setForm({})}><Plus size={18} />Nuevo</button>}
         </div>
@@ -128,6 +137,14 @@ export function Submodulo() {
           <div className="campo"><label>Área</label>
             <select className="select" value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
           </div>
+          {esAusentismo && (
+            <div className="campo filtro-trab"><label>Trabajador</label>
+              <div className="fila-flex" style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                <div style={{ flex: 1, minWidth: 0 }}><SelectorTrabajador valor={tFiltro} onChange={(v) => { setTFiltro(v); if (v) setVista("registros"); }} trabajadores={area ? trabajadores.filter((t) => t.area === area) : trabajadores} /></div>
+                {tFiltro && <button className="btn gris" onClick={() => setTFiltro("")} title="Ver todos los trabajadores"><X size={16} />Todos</button>}
+              </div>
+            </div>
+          )}
           {s.campos.some((c) => c.formato === "revision") && (
             <div className="campo"><label>Revisión</label>
               <select className="select" value={rev} onChange={(e) => setRev(e.target.value)}>
@@ -140,13 +157,28 @@ export function Submodulo() {
       )}
       <div style={{ marginBottom: 14 }}><Buscador valor={q} onChange={setQ} placeholder="Buscar por trabajador, documento o texto" /></div>
 
-      {esAusentismo && (
+      {esAusentismo && tFiltro && (
+        <div className="tarjeta ind-resumen">
+          <div className="ind-quien">
+            <b>{nombreTrabajador(mapas.trabajadores.get(tFiltro))}</b>
+            <span className="muted">{[mapas.trabajadores.get(tFiltro)?.cargo, mapas.trabajadores.get(tFiltro)?.area].filter(Boolean).join(" · ")} · {mes ? `${MESES[mes - 1]} de ${anio}` : `Año ${anio}`}</span>
+          </div>
+          <div className="ind-cifras">
+            <div><b>{lista.length}</b><span>eventos</span></div>
+            <div><b>{fmtNum(lista.reduce((a, r) => a + (Number(r.datos?.dias) || 0), 0))}</b><span>días</span></div>
+            <div><b>{fmtNum(lista.reduce((a, r) => a + (Number(r.datos?.horas) || 0), 0))}</b><span>horas</span></div>
+          </div>
+          {puedeInforme("general") && <button className="btn" onClick={abrirInforme}><UserRound size={16} />Generar informe individual</button>}
+        </div>
+      )}
+
+      {esAusentismo && !tFiltro && (
         <div className="segmento-sa">
           <Segmentado valor={vista} onChange={setVista} opciones={[{ valor: "registros", etiqueta: `Ausencias (${lista.length})` }, { valor: "sin", etiqueta: `Sin ausentismo (${sinAus.lista.length})` }]} />
         </div>
       )}
 
-      {vista === "sin" && esAusentismo ? (
+      {vista === "sin" && esAusentismo && !tFiltro ? (
         <TablaSinAusentismo lista={sinAus.lista} total={sinAus.total} onExcel={() => exportarExcel(`sin_ausentismo_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, [{ nombre: "Sin ausentismo", filas: filasSinAusentismo(sinAus.lista) }])} />
       ) : lista.length === 0 ? <div className="lista"><Vacio texto="No hay registros para este periodo." /></div> : (
         <div className="tabla-wrap">
@@ -164,7 +196,7 @@ export function Submodulo() {
           </table>
         </div>
       )}
-      {!(vista === "sin" && esAusentismo) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
+      {!(vista === "sin" && esAusentismo && !tFiltro) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
       {form && <RegistroForm modulo={mod} sub={s} registro={form.registro} onCerrar={() => setForm(null)} />}
       {informeInd && <InformeIndividual trabajadores={trabajadores} anio={anio} mes={mes} volver={`/m/${mod}/${sub}`} onCerrar={() => setInformeInd(false)} />}
     </>
