@@ -41,7 +41,7 @@ const CAMPOS_TIEMPO_AUSENCIA = [
     encabezado: { titulo: "Horario del permiso", ayuda: "Complete estos campos si el permiso fue por horas y no por día completo." } },
   { clave: "horaFin", etiqueta: "Hora de entrada", tipo: "hora", ayuda: "Hora en que regresó. Vacío = hasta la salida" },
   { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"], auto: true, ayuda: "Días calendario: se calculan solos con las fechas" },
-  { clave: "horas", etiqueta: "Tiempo ausente (horas)", tipo: "numero", metrica: true, calculo: "horasAusencia", auto: true, ayuda: "Se calcula solo según la jornada, sin domingos ni festivos" },
+  { clave: "horas", etiqueta: "Tiempo ausente", tipo: "numero", metrica: true, calculo: "horasAusencia", auto: true, formato: "horasMin", ayuda: "Toque para calcularlo en horas y minutos según la jornada (sin almuerzo, domingos ni festivos)" },
 ];
 
 export const MODULOS = [

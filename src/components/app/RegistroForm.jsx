@@ -3,7 +3,7 @@ import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck, CalendarDays, F
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia, sumarDias, fmtNum } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia, sumarDias, fmtHorasMin } from "@/lib/util";
 import { Hoja, CampoForm, Switch, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -38,6 +38,16 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
         }
       }
       return recalcular(n);
+    });
+  }
+
+  // Al tocar un campo automático (ej. «Tiempo ausente») se recalculan días y horas con lo que haya en el formulario
+  function calcularAhora() {
+    setDatos((d) => {
+      const n = completarFin(sub, { ...d });
+      const t = trabajadores.find((x) => x.id === tId);
+      for (const c of camposJornada) if (!n[c.clave]) n[c.clave] = t?.[c.clave] || JORNADA_DEFECTO[c.clave] || "";
+      return recalcular(calcularDias(sub, n));
     });
   }
 
@@ -110,6 +120,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
                   </div>
                 )}
                 <CampoForm def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
+                  onCalcular={c.calculo && !soloLectura ? calcularAhora : undefined}
                   trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
                 {c.resumen === "ausencia" && <ResumenAusencia datos={datos} inicio={c.noAntesDe} fin={c.clave} />}
               </Fragment>
@@ -162,7 +173,7 @@ function ResumenAusencia({ datos, inicio, fin }) {
       )}
       {domingos.length > 0 && <div className="ausr-linea muted"><CalendarDays size={15} />{domingos.length} {domingos.length === 1 ? "domingo" : "domingos"} (no suman horas)</div>}
       {Number.isFinite(horas) && datos.horas !== "" && datos.horas !== undefined && (
-        <div className="ausr-linea ausr-horas"><Clock size={15} />Tiempo ausente: <b>{fmtNum(horas)} {horas === 1 ? "hora" : "horas"}</b></div>
+        <div className="ausr-linea ausr-horas"><Clock size={15} />Tiempo ausente: <b>{fmtHorasMin(horas)}</b></div>
       )}
     </div>
   );
