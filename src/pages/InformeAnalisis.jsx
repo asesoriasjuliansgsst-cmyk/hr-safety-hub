@@ -10,13 +10,19 @@ import { ChevronLeft, BookOpenText, Lightbulb, Info, X, FileSpreadsheet } from "
 import { useAuth } from "@/lib/auth";
 import { mapasDe, sumar } from "@/lib/registros";
 import { calcularPeriodo, redactar } from "@/lib/analisis";
-import { MESES, fmtNum, fmtFecha, nombreTrabajador, exportarExcel } from "@/lib/util";
+import { MESES, fmtNum, fmtFecha, nombreTrabajador, exportarExcel, fmtHorasMin } from "@/lib/util";
 import { Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, SelectorTrabajador, TipoPill, useTrabajadores, useAreas, useVehiculos } from "@/components/app/ui";
 import { SinEmpresa, useRegistrosEmpresa } from "./Inicio";
 import { colorAusentismo } from "@/lib/modules";
 
 const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const f1 = (n) => fmtNum(Math.round(n * 10) / 10);
+// Tiempo de ausencia en el indicador: las horas grandes y los minutos debajo («31 horas» / «con 58 minutos»)
+function kpiTiempo(horas) {
+  const t = Math.round((Number(horas) || 0) * 60), h = Math.floor(t / 60), m = t % 60;
+  if (!h) return { valor: fmtHorasMin(t / 60), pie: "según jornada del trabajador" };
+  return { valor: `${h} ${h === 1 ? "hora" : "horas"}`, pie: m ? `con ${m} ${m === 1 ? "minuto" : "minutos"}` : "según jornada del trabajador" };
+}
 
 function Barras({ datos, x, y, nombre, color = "var(--azul)", horizontal, colorDe }) {
   if (!datos.some((d) => d[y] > 0)) return <div className="muted" style={{ padding: 20, textAlign: "center" }}>Sin datos para graficar</div>;
@@ -132,7 +138,7 @@ export default function InformeAnalisis() {
       <div className="kpis">
         <Kpi etiqueta="Eventos de ausentismo" valor={fmtNum(A.eventos)} icono="CalendarX" color="#FF9500" pie={`${fmtNum(res.previo.eventos)} en el periodo anterior`} />
         <Kpi etiqueta="Días perdidos" valor={fmtNum(A.dias)} icono="CalendarX" color="#FF3B30" pie={varDias === null ? "Sin datos del periodo anterior" : `${varDias >= 0 ? "▲" : "▼"} ${f1(Math.abs(varDias))} % vs. periodo anterior`} />
-        <Kpi etiqueta="Horas de ausencia" valor={fmtNum(A.horas)} icono="Timer" color="#AF52DE" pie="según jornada del trabajador" />
+        <Kpi etiqueta="Tiempo de ausencia" {...kpiTiempo(A.horas)} icono="Timer" color="#AF52DE" />
         {!trabajador && <Kpi etiqueta="Índice de ausentismo" valor={`${f1(A.indice)} %`} icono="ChartLine" color={A.indice >= 3 ? "#FF3B30" : A.indice >= 1.5 ? "#FF9500" : "#34C759"} pie={`${fmtNum(Math.round(A.promTrab))} trabajadores promedio`} />}
         {trabajador && <Kpi etiqueta="Promedio de la empresa" valor={`${f1(res.empresaPromedio)} días`} icono="UsersRound" color="#007AFF" pie="por trabajador en el periodo" />}
         <Kpi etiqueta="Incapacidades" valor={fmtNum(A.incapacidades.length)} icono="ClipboardPlus" color="#FF2D55" pie={`${fmtNum(A.diasIncapacidad)} días`} />
@@ -174,8 +180,8 @@ export default function InformeAnalisis() {
         <div className="tabla-wrap">
           <table className="tabla">
             <thead><tr><th>Tipo</th><th className="num">Eventos</th><th className="num">Días</th><th className="num">Horas</th><th className="num">% de días</th></tr></thead>
-            <tbody>{A.porTipo.map((x) => <tr key={x.nombre}><td><TipoPill tipo={x.nombre} /></td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtNum(x.horas)}</td><td className="num">{A.dias ? f1((x.dias / A.dias) * 100) : 0} %</td></tr>)}</tbody>
-            <tfoot><tr><td>Total</td><td className="num">{A.eventos}</td><td className="num">{fmtNum(A.dias)}</td><td className="num">{fmtNum(A.horas)}</td><td className="num">100 %</td></tr></tfoot>
+            <tbody>{A.porTipo.map((x) => <tr key={x.nombre}><td><TipoPill tipo={x.nombre} /></td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtHorasMin(x.horas)}</td><td className="num">{A.dias ? f1((x.dias / A.dias) * 100) : 0} %</td></tr>)}</tbody>
+            <tfoot><tr><td>Total</td><td className="num">{A.eventos}</td><td className="num">{fmtNum(A.dias)}</td><td className="num">{fmtHorasMin(A.horas)}</td><td className="num">100 %</td></tr></tfoot>
           </table>
         </div>
       )}
@@ -187,7 +193,7 @@ export default function InformeAnalisis() {
             <table className="tabla">
               <thead><tr><th>Trabajador</th><th>Área</th><th className="num">Eventos</th><th className="num">Días</th><th className="num">Horas</th></tr></thead>
               <tbody>{A.porTrab.slice(0, 10).map((x, i) => (
-                <tr key={i} className="ia-clic" onClick={() => x.t && setTrabajadorId(x.t.id)} title="Ver el análisis de este trabajador"><td>{x.nombre}</td><td>{x.t?.area || "—"}</td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtNum(x.horas)}</td></tr>
+                <tr key={i} className="ia-clic" onClick={() => x.t && setTrabajadorId(x.t.id)} title="Ver el análisis de este trabajador"><td>{x.nombre}</td><td>{x.t?.area || "—"}</td><td className="num">{x.eventos}</td><td className="num">{fmtNum(x.dias)}</td><td className="num">{fmtHorasMin(x.horas)}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -202,8 +208,8 @@ export default function InformeAnalisis() {
           <div className="tabla-wrap">
             <table className="tabla">
               <thead><tr><th>Fecha</th><th>Tipo</th><th className="num">Días</th><th className="num">Horas</th></tr></thead>
-              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td><TipoPill tipo={r.datos?.tipoAusencia || r.datos?.causa} /></td><td className="num">{Number(r.datos?.dias) ? fmtNum(Number(r.datos.dias)) : "—"}</td><td className="num">{fmtNum(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
-              <tfoot><tr><td>Total</td><td /><td className="num">{fmtNum(sumar(A.aus, "dias"))}</td><td className="num">{fmtNum(sumar(A.aus, "horas"))}</td></tr></tfoot>
+              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td><TipoPill tipo={r.datos?.tipoAusencia || r.datos?.causa} /></td><td className="num">{Number(r.datos?.dias) ? fmtNum(Number(r.datos.dias)) : "—"}</td><td className="num">{fmtHorasMin(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
+              <tfoot><tr><td>Total</td><td /><td className="num">{fmtNum(sumar(A.aus, "dias"))}</td><td className="num">{fmtHorasMin(sumar(A.aus, "horas"))}</td></tr></tfoot>
             </table>
           </div>
         </>

@@ -1034,7 +1034,7 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.tipo { color: color-mix(in srgb, var(--c) 45%, #fff); background: color-mix(in srgb, var(--c) 26%, transparent); } }
 .select.con-color { box-shadow: inset 6px 0 0 var(--c); padding-left: 20px; }
 .tiempo-aus { display: inline-grid; gap: 2px; justify-items: end; }
-.tiempo-aus b { color: #c76f00; font-weight: 700; }
+.tiempo-aus b { color: #c76f00; font-weight: 700; white-space: nowrap; }
 .tiempo-aus small { color: var(--texto-2); font-size: 11.5px; white-space: nowrap; }
 :root[data-theme="dark"] .tiempo-aus b { color: #ffb340; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tiempo-aus b { color: #ffb340; } }
