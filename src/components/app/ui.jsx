@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
-import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia } from "@/lib/util";
+import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia, fmtNum } from "@/lib/util";
 
 const ICONOS = {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
@@ -340,7 +340,9 @@ export function CampoForm({ def, valor, onChange, trabajadores = [], vehiculos =
       );
       break;
     case "numero":
-      control = <input id={id} className="input" type="number" step="any" inputMode="decimal" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
+      control = def.auto
+        ? <input id={id} className="input auto" type="text" readOnly tabIndex={-1} value={valor === "" || valor == null ? "" : fmtNum(Number(valor))} placeholder="Automático" />
+        : <input id={id} className="input" type="number" step="any" inputMode="decimal" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} />;
       break;
     case "hora":
       control = <input id={id} className="input" type="time" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)} />;

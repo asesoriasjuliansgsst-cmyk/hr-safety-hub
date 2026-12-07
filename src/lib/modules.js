@@ -14,6 +14,10 @@
 //                        a partir de dos fechas u horas del formulario.
 //  - "calculo: 'horasAusencia'" -> horas ausentes según la jornada del
 //                        trabajador ("jornada: true" se llena desde su hoja de vida).
+//  - "auto: true"     -> el número se muestra como "Automático" y no se escribe a mano.
+//  - "noAntesDe"      -> la fecha no puede quedar antes de otra (se iguala sola).
+//  - "resumen: 'ausencia'" -> recuadro con días calendario, festivos y horas.
+//  - "encabezado"     -> título de sección que aparece antes del campo.
 // =====================================================================
 
 // Tipos de ausentismo (Control de Ausentismo de Recursos Humanos)
@@ -22,6 +26,22 @@ export const TIPOS_AUSENTISMO = [
   "Cita Médica", "Cita Médica Hijos", "Cita Terapias", "Terapias", "Vacaciones", "No Trabajo", "No Trabajo con Justificación",
   "Licencia de Maternidad", "Licencia de Paternidad", "Hora de Lactancia", "Licencia por Luto", "Licencia Remunerada",
   "Retiro por Enfermedad Común", "Suspensión", "Llegada Tarde",
+];
+
+// Fechas, días y horas de una ausencia: los días y las horas se calculan solos
+const CAMPOS_TIEMPO_AUSENCIA = [
+  { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
+  { clave: "fechaFin", etiqueta: "Fecha de fin", tipo: "fecha", requerido: true, noAntesDe: "fecha", resumen: "ausencia" },
+  { clave: "jornadaEntrada", etiqueta: "Hora de ingreso del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida",
+    encabezado: { titulo: "Jornada del trabajador", ayuda: "Se toma de la hoja de vida; sirve para calcular las horas ausente." } },
+  { clave: "jornadaSalida", etiqueta: "Hora de salida del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
+  { clave: "almuerzoInicio", etiqueta: "Inicio del almuerzo", tipo: "hora", jornada: true },
+  { clave: "almuerzoFin", etiqueta: "Fin del almuerzo", tipo: "hora", jornada: true },
+  { clave: "horaInicio", etiqueta: "Hora de salida", tipo: "hora", ayuda: "Hora en que se fue. Vacío = desde el ingreso",
+    encabezado: { titulo: "Horario del permiso", ayuda: "Complete estos campos si el permiso fue por horas y no por día completo." } },
+  { clave: "horaFin", etiqueta: "Hora de entrada", tipo: "hora", ayuda: "Hora en que regresó. Vacío = hasta la salida" },
+  { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"], auto: true, ayuda: "Días calendario: se calculan solos con las fechas" },
+  { clave: "horas", etiqueta: "Tiempo ausente (horas)", tipo: "numero", metrica: true, calculo: "horasAusencia", auto: true, ayuda: "Se calcula solo según la jornada, sin domingos ni festivos" },
 ];
 
 export const MODULOS = [
@@ -61,15 +81,13 @@ export const MODULOS = [
         color: "#FF9500",
         porTrabajador: true,
         campos: [
-          { clave: "fecha", etiqueta: "Fecha inicio", tipo: "fecha", requerido: true },
-          { clave: "fechaFin", etiqueta: "Fecha fin", tipo: "fecha" },
-          { clave: "causa", etiqueta: "Causa", tipo: "lista", requerido: true,
-            opciones: ["Enfermedad general", "Accidente de trabajo", "Enfermedad laboral", "Licencia de maternidad/paternidad", "Calamidad doméstica", "Otra"] },
+          // La clave "causa" se conserva para no perder los registros ya guardados
+          { clave: "causa", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO },
+          ...CAMPOS_TIEMPO_AUSENCIA,
           { clave: "diagnostico", etiqueta: "Diagnóstico (CIE-10)", tipo: "texto" },
-          { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, requerido: true },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
         ],
-        columnas: ["fecha", "trabajador", "causa", "dias"],
+        columnas: ["fecha", "trabajador", "causa", "dias", "horas"],
       },
       {
         clave: "capacitaciones",
@@ -226,16 +244,7 @@ export const MODULOS = [
         clave: "ausencias", nombre: "Control de Ausentismo", icono: "CalendarX", color: "#FF9500", porTrabajador: true,
         campos: [
           { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO },
-          { clave: "fecha", etiqueta: "Fecha de inicio", tipo: "fecha", requerido: true },
-          { clave: "fechaFin", etiqueta: "Fecha de finalización", tipo: "fecha" },
-          { clave: "dias", etiqueta: "Días de ausencia", tipo: "numero", metrica: true, diasDe: ["fecha", "fechaFin"] },
-          { clave: "jornadaEntrada", etiqueta: "Hora de ingreso del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
-          { clave: "jornadaSalida", etiqueta: "Hora de salida del trabajador", tipo: "hora", jornada: true, ayuda: "Se toma de la hoja de vida" },
-          { clave: "almuerzoInicio", etiqueta: "Inicio del almuerzo", tipo: "hora", jornada: true },
-          { clave: "almuerzoFin", etiqueta: "Fin del almuerzo", tipo: "hora", jornada: true },
-          { clave: "horaInicio", etiqueta: "Hora en que se ausentó", tipo: "hora", ayuda: "Vacío = desde el ingreso" },
-          { clave: "horaFin", etiqueta: "Hora en que regresó", tipo: "hora", ayuda: "Vacío = hasta la salida" },
-          { clave: "horas", etiqueta: "Horas de ausencia", tipo: "numero", metrica: true, calculo: "horasAusencia", ayuda: "Se calculan solas según la jornada" },
+          ...CAMPOS_TIEMPO_AUSENCIA,
           { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
           // Revisión del permiso (se muestran en el recuadro "Revisión")

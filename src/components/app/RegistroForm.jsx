@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck, CalendarDays, Flag, Clock, Info, TriangleAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia, sumarDias, fmtNum } from "@/lib/util";
 import { Hoja, CampoForm, Switch, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -14,7 +14,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   const areas = useAreas(empresaId);
   const avisar = useAviso();
   const dialogo = useDialogo();
-  const [datos, setDatos] = useState(() => registro?.datos ? { ...registro.datos } : { fecha: hoyISO() });
+  const [datos, setDatos] = useState(() => (registro?.datos ? completarFin(sub, { ...registro.datos }) : calcularDias(sub, completarFin(sub, { fecha: hoyISO() }))));
   const [tId, setTId] = useState(registro?.trabajadorId || trabajadorId || "");
   const [error, setError] = useState("");
   const soloLectura = !puedeEditar;
@@ -23,6 +23,10 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   function cambiar(clave, v) {
     setDatos((d) => {
       const n = { ...d, [clave]: v };
+      // La fecha de fin no puede quedar antes de la de inicio; si era el mismo día, se mueve con ella
+      for (const c of sub.campos) {
+        if (c.noAntesDe === clave && n[clave] && (!n[c.clave] || n[c.clave] < n[clave] || d[c.clave] === d[clave])) n[c.clave] = n[clave];
+      }
       for (const c of sub.campos) {
         const [a, b] = c.diasDe || c.diasHabiles || c.horasDe || [];
         if (!a || (clave !== a && clave !== b)) continue;
@@ -30,6 +34,7 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
           if (n[a] && n[b]) { const m = minutosEntre(n[a], n[b]); if (m > 0) n[c.clave] = Math.round((m / 60) * 100) / 100; }
         } else if (n[a] && (n[b] || c.diasDe)) {
           if (!n[b] || n[b] >= n[a]) n[c.clave] = c.diasHabiles ? diasHabilesEntre(n[a], n[b]) : diasEntre(n[a], n[b]);
+          else if (c.auto) n[c.clave] = "";
         }
       }
       return recalcular(n);
@@ -67,6 +72,8 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   async function guardar(e) {
     e.preventDefault();
     if (sub.porTrabajador && !tId) return setError("Seleccione el trabajador.");
+    const malFin = sub.campos.find((c) => c.noAntesDe && datos[c.clave] && datos[c.noAntesDe] && datos[c.clave] < datos[c.noAntesDe]);
+    if (malFin) return setError(`La ${malFin.etiqueta.toLowerCase()} no puede ser anterior a la fecha de inicio.`);
     await guardarRegistro({ id: registro?.id, empresaId, modulo, tipo: sub.clave, trabajadorId: sub.porTrabajador ? tId : null, datos, usuarioId: usuario.id });
     avisar(registro ? "Cambios guardados" : "Registro guardado");
     onCerrar();
@@ -95,8 +102,17 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
               </div>
             )}
             {sub.campos.filter((c) => !c.revision).map((c) => (
-              <CampoForm key={c.clave} def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
-                trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
+              <Fragment key={c.clave}>
+                {c.encabezado && (
+                  <div className="ancho form-seccion">
+                    <div className="form-seccion-titulo"><Clock size={17} />{c.encabezado.titulo}</div>
+                    {c.encabezado.ayuda && <div className="form-seccion-ayuda"><Info size={14} />{c.encabezado.ayuda}</div>}
+                  </div>
+                )}
+                <CampoForm def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
+                  trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
+                {c.resumen === "ausencia" && <ResumenAusencia datos={datos} inicio={c.noAntesDe} fin={c.clave} />}
+              </Fragment>
             ))}
           </div>
           {sub.campos.some((c) => c.calculo === "vacaciones") && <ResumenVacaciones datos={datos} />}
@@ -111,6 +127,44 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
         )}
       </form>
     </Hoja>
+  );
+}
+
+// Al abrir un registro sin fecha de fin (guardado antes), se deduce de los días que tenía
+function completarFin(sub, n) {
+  for (const c of sub.campos) {
+    if (c.noAntesDe && !n[c.clave] && n[c.noAntesDe]) n[c.clave] = sumarDias(n[c.noAntesDe], Math.max(1, Math.round(Number(n.dias) || 1)) - 1);
+  }
+  return n;
+}
+// Días calculados al crear un registro nuevo (ya viene con la fecha de hoy)
+function calcularDias(sub, n) {
+  for (const c of sub.campos) if (c.diasDe && n[c.diasDe[0]]) n[c.clave] = diasEntre(n[c.diasDe[0]], n[c.diasDe[1]]);
+  return n;
+}
+
+// Recuadro bajo las fechas de una ausencia: días calendario, festivos y domingos del periodo, y tiempo ausente
+function ResumenAusencia({ datos, inicio, fin }) {
+  const a = datos[inicio], b = datos[fin];
+  if (!a) return null;
+  if (b && b < a) return <div className="ancho ausr error-fechas"><TriangleAlert size={17} />La fecha de fin es anterior a la fecha de inicio.</div>;
+  const dias = fechasEntre(a, b);
+  const festivos = dias.filter((f) => esFestivo(f));
+  const domingos = dias.filter((f) => new Date(f + "T12:00").getDay() === 0 && !esFestivo(f));
+  const horas = Number(datos.horas);
+  return (
+    <div className="ancho ausr" aria-live="polite">
+      <div className="ausr-dias"><CalendarDays size={19} /><b>{dias.length}</b> {dias.length === 1 ? "día calendario" : "días calendario"}
+        <span className="muted"> · {fmtFecha(a)}{dias.length > 1 ? " al " + fmtFecha(dias[dias.length - 1]) : ""}</span>
+      </div>
+      {festivos.length > 0 && (
+        <div className="ausr-linea"><Flag size={15} />{festivos.length} {festivos.length === 1 ? "festivo" : "festivos"} en el periodo: {festivos.map((f) => `${esFestivo(f)} (${fmtFecha(f)})`).join(" · ")}</div>
+      )}
+      {domingos.length > 0 && <div className="ausr-linea muted"><CalendarDays size={15} />{domingos.length} {domingos.length === 1 ? "domingo" : "domingos"} (no suman horas)</div>}
+      {Number.isFinite(horas) && datos.horas !== "" && datos.horas !== undefined && (
+        <div className="ausr-linea ausr-horas"><Clock size={15} />Tiempo ausente: <b>{fmtNum(horas)} {horas === 1 ? "hora" : "horas"}</b></div>
+      )}
+    </div>
   );
 }
 

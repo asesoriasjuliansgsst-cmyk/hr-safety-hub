@@ -48,7 +48,7 @@ export async function cargarDemo() {
     }
     for (let k = 0; k < 2; k++) {
       const t = azar(activos);
-      add("sgsst", "ausentismo", t, { fecha: fechaEn(anio, m, 3 + k * 9), causa: azar(["Enfermedad general", "Enfermedad general", "Calamidad doméstica"]), dias: 1 + Math.floor(Math.random() * 3) });
+      add("sgsst", "ausentismo", t, { fecha: fechaEn(anio, m, 3 + k * 9), causa: azar(["Incapacidad Médica", "Incapacidad Médica", "Grave Calamidad Doméstica", "Cita Médica"]), dias: 1 + Math.floor(Math.random() * 3) });
     }
     const tema = azar(["Uso de EPP", "Manejo de cargas", "Riesgo eléctrico", "Plan de emergencias", "Pausas activas", "Orden y aseo"]);
     for (const t of activos.filter(() => Math.random() < 0.6)) add("sgsst", "capacitaciones", t, { fecha: fechaEn(anio, m, 20), tema, tipoCapacitacion: "Capacitación", horas: 2, capacitador: "Coordinación SST", calificacion: 70 + Math.floor(Math.random() * 30) });
