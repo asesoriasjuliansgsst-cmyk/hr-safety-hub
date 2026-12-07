@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useMarca } from "@/lib/marca";
-import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia, fmtNum, fmtHorasMin } from "@/lib/util";
+import { MESES, normalizar, nombreTrabajador, iniciales, fmtFecha, nombreDia, fmtNum, fmtHorasMin, fmtHora } from "@/lib/util";
+import { colorAusentismo } from "@/lib/modules";
 
 const ICONOS = {
   ShieldCheck, Siren, CalendarX, GraduationCap, Stethoscope, HardHat, ClipboardCheck, TriangleAlert, ListChecks,
@@ -306,7 +307,8 @@ export function CampoForm({ def, valor, onChange, onCalcular, trabajadores = [],
   switch (def.tipo) {
     case "lista":
       control = (
-        <select id={id} className="select" value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)}>
+        <select id={id} className={"select" + (def.colores && valor ? " con-color" : "")} value={valor ?? ""} required={def.requerido} onChange={(e) => onChange(e.target.value)}
+          style={def.colores && valor ? { "--c": colorAusentismo(valor) } : undefined}>
           <option value="">— Seleccione —</option>
           {def.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
           {valor && !def.opciones.includes(valor) && <option value={valor}>{valor} (anterior)</option>}
@@ -383,6 +385,25 @@ function CampoAuto({ id, def, valor, onCalcular }) {
       <span className={vacio ? "muted" : ""}>{vacio ? "Automático · toque para calcular" : texto}</span>
       <Calculator size={17} aria-hidden="true" />
     </button>
+  );
+}
+
+// Etiqueta de color de un tipo de ausentismo
+export function TipoPill({ tipo }) {
+  if (!tipo) return "—";
+  return <span className="pill tipo" style={{ "--c": colorAusentismo(tipo) }}><i aria-hidden="true" />{tipo}</span>;
+}
+
+// Tiempo ausente con el horario del permiso debajo (ej. «1 h 14 min» y «2:46 p. m. – 4:00 p. m.»)
+export function TiempoAusente({ datos }) {
+  const h = datos?.horas;
+  if (h === "" || h == null) return "—";
+  const rango = datos.horaInicio || datos.horaFin;
+  return (
+    <span className="tiempo-aus">
+      <b>{fmtHorasMin(h)}</b>
+      {rango && <small>{datos.horaInicio ? fmtHora(datos.horaInicio) : "Ingreso"} – {datos.horaFin ? fmtHora(datos.horaFin) : "Salida"}</small>}
+    </span>
   );
 }
 

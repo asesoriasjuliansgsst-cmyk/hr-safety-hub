@@ -1,6 +1,6 @@
 // Genera una empresa de ejemplo con trabajadores y registros para explorar la app.
 import { db } from "./db";
-import { uid } from "./util";
+import { uid, horasAusencia } from "./util";
 import { crearEmpresa, crearUsuario } from "./auth";
 
 const NOMBRES = ["Juan", "María", "Carlos", "Ana", "Luis", "Paola", "Andrés", "Diana", "Jorge", "Camila", "Felipe", "Laura", "Óscar", "Natalia"];
@@ -67,7 +67,12 @@ export async function cargarDemo() {
   for (let m = 1; m <= mesActual; m++) {
     for (let k = 0; k < 3; k++) {
       const t = azar(activos), d = 2 + k * 8, dias = 1 + Math.floor(Math.random() * 2);
-      add("rrhh", "ausencias", t, { fecha: fechaEn(anio, m, d), fechaFin: fechaEn(anio, m, d + dias - 1), tipoAusencia: azar(tiposAus), dias, horas: 0, soporte: true });
+      const tipo = azar(tiposAus);
+      const porHoras = tipo === "Llegada Tarde" || tipo.startsWith("Cita") || tipo === "Permiso Personal";
+      const datos = { fecha: fechaEn(anio, m, d), fechaFin: fechaEn(anio, m, d + (porHoras ? 0 : dias - 1)), tipoAusencia: tipo, dias: porHoras ? 1 : dias, soporte: true };
+      if (porHoras) Object.assign(datos, tipo === "Llegada Tarde" ? { horaFin: azar(["08:20", "08:35", "09:10"]) } : azar([{ horaInicio: "09:00", horaFin: "11:15" }, { horaInicio: "13:30", horaFin: "16:00" }, { horaInicio: "14:45", horaFin: "17:00" }]));
+      datos.horas = horasAusencia(datos) ?? 0;
+      add("rrhh", "ausencias", t, datos);
     }
     if (Math.random() < 0.7) {
       const t = azar(activos), d = 10, dias = 2 + Math.floor(Math.random() * 4);
