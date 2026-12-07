@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, ChevronLeft, UserRound, X } from "lucide-react";
+import { Plus, ChevronLeft, UserRound, X, FileChartColumn as IcoGeneral } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
@@ -69,6 +69,7 @@ export function Submodulo() {
   const { mod, sub } = useParams();
   const { empresaId, puedeVer, puedeEditar, puedeInforme } = useAuth();
   const [informeInd, setInformeInd] = useState(false);
+  const [informeGen, setInformeGen] = useState(false);
   const registros = useRegistrosEmpresa(empresaId);
   const trabajadores = useTrabajadores(empresaId);
   const vehiculos = useVehiculos(empresaId);
@@ -126,6 +127,7 @@ export function Submodulo() {
       <div className="cabecera" style={{ marginTop: 8 }}>
         <div className="fila-flex"><Tile icono={s.icono} color={s.color} grande /><h1 className="titulo-grande" style={{ fontSize: 28 }}>{s.nombre}</h1></div>
         <div className="acciones">
+          {esAusentismo && puedeInforme("general") && <button className="btn gris" onClick={() => setInformeGen(true)}><IcoGeneral size={16} />Generar informe general</button>}
           {esAusentismo && puedeInforme("general") && <button className="btn gris" onClick={() => (tFiltro ? abrirInforme() : setInformeInd(true))}><UserRound size={16} />Generar informe individual</button>}
           <button className="btn gris" onClick={() => exportarExcel(`${s.clave}_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, [{ nombre: s.nombre, filas: filasExcel(s, lista, mapas) }])}><FileSpreadsheet size={16} />Excel</button>
           {puedeEditar && <button className="btn" onClick={() => setForm({})}><Plus size={18} />Nuevo</button>}
@@ -198,8 +200,41 @@ export function Submodulo() {
       )}
       {!(vista === "sin" && esAusentismo && !tFiltro) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
       {form && <RegistroForm modulo={mod} sub={s} registro={form.registro} onCerrar={() => setForm(null)} />}
+      {informeGen && <InformeGeneralAusentismo areas={areas} anio={anio} mes={mes} area={area} volver={`/m/${mod}/${sub}?anio=${anio}&mes=${mes}`} onCerrar={() => setInformeGen(false)} />}
       {informeInd && <InformeIndividual trabajadores={trabajadores} anio={anio} mes={mes} volver={`/m/${mod}/${sub}`} onCerrar={() => setInformeInd(false)} />}
     </>
+  );
+}
+
+// Ventana para elegir el periodo (y el área) del informe general de ausentismo
+function InformeGeneralAusentismo({ areas, anio: a0, mes: m0, area: ar0, volver, onCerrar }) {
+  const nav = useNavigate();
+  const [anio, setAnio] = useState(a0);
+  const [mes, setMes] = useState(m0);
+  const [area, setArea] = useState(ar0 || "");
+  const anios = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() + 1 - i);
+  function generar(e) {
+    e.preventDefault();
+    nav(`/informes/analisis?tipo=ausentismo&anio=${anio}&mes=${mes}${area ? `&area=${encodeURIComponent(area)}` : ""}&volver=${encodeURIComponent(volver)}`);
+  }
+  return (
+    <Hoja titulo="Informe general" onCerrar={onCerrar}>
+      <form onSubmit={generar} style={{ display: "grid", gap: 14 }}>
+        <p className="muted" style={{ margin: 0 }}>Genera el informe de ausentismo de toda la empresa (o de un área) para el periodo elegido: índice de ausentismo, comparación con el periodo anterior, causas, trabajadores y áreas con más ausencias, trabajadores sin ausentismo, lectura y recomendaciones. Se puede imprimir, guardar en PDF o exportar a Excel.</p>
+        <div className="form-grid">
+          <div className="campo"><label htmlFor="ig-anio">Año</label>
+            <select id="ig-anio" className="select" value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          </div>
+          <div className="campo"><label htmlFor="ig-mes">Mes</label>
+            <select id="ig-mes" className="select" value={mes} onChange={(e) => setMes(Number(e.target.value))}><option value={0}>Todo el año</option>{MESES.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}</select>
+          </div>
+          <div className="campo ancho"><label htmlFor="ig-area">Área (opcional)</label>
+            <select id="ig-area" className="select" value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas las áreas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
+          </div>
+        </div>
+        <button className="btn bloque"><IcoGeneral size={18} />Generar informe general</button>
+      </form>
+    </Hoja>
   );
 }
 
