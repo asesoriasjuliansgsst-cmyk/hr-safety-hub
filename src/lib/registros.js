@@ -1,7 +1,7 @@
 // Lógica de registros, alertas e indicadores para los informes.
 import { db } from "./db";
 import { MODULOS, getSubmodulo } from "./modules";
-import { uid, fmtFecha, fmtNum, fmtHora, fmtDuracion, fmtHorasMin, diasHasta, enPeriodo, nombreTrabajador } from "./util";
+import { uid, fmtFecha, fmtNum, fmtHora, fmtDuracion, fmtHorasMin, esPermisoPorHoras, diasHasta, enPeriodo, nombreTrabajador } from "./util";
 
 export async function guardarRegistro({ id, empresaId, modulo, tipo, trabajadorId, datos, usuarioId }) {
   const trabajador = trabajadorId ? await db.trabajadores.get(trabajadorId) : null;
@@ -31,6 +31,7 @@ export function valorCampo(def, reg, mapas) {
     if (!d.revisado) return "Pendiente";
     return d.revisionSinObs ? "Revisado · sin observaciones" : "Revisado · con observaciones";
   }
+  if (def.auto && def.diasDe && esPermisoPorHoras(reg.datos)) return "—"; // permiso por horas: solo tiempo ausente
   const v = reg.datos?.[def.clave];
   if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "—";
   if (Array.isArray(v)) return v.map(fmtFecha).join(", ");

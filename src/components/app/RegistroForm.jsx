@@ -3,7 +3,7 @@ import { Trash2, ClipboardCheck, MessageSquareText, CircleCheck, CalendarDays, F
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guardarRegistro } from "@/lib/registros";
-import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia, sumarDias, fmtHorasMin } from "@/lib/util";
+import { hoyISO, diasEntre, diasHabilesEntre, minutosEntre, horasAusencia, JORNADA_DEFECTO, calcularVacaciones, esFestivo, fechasEntre, fmtFecha, nombreDia, sumarDias, fmtHorasMin, esPermisoPorHoras } from "@/lib/util";
 import { Hoja, CampoForm, Switch, SelectorTrabajador, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "./ui";
 
 // Formulario genérico: se construye a partir de la definición del submódulo
@@ -55,6 +55,11 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
   function recalcular(n) {
     for (const c of sub.campos) {
       if (c.calculo === "horasAusencia") { const h = horasAusencia(n); if (h !== null) n[c.clave] = h; }
+      // Días automáticos: un permiso por horas no lleva días, solo tiempo ausente
+      if (c.auto && c.diasDe) {
+        const [a, b] = c.diasDe;
+        n[c.clave] = !n[a] || (n[b] && n[b] < n[a]) || esPermisoPorHoras(n) ? "" : diasEntre(n[a], n[b]);
+      }
     }
     if (sub.campos.some((c) => c.calculo === "vacaciones")) {
       const v = calcularVacaciones(n.fecha, n.dias, opcionesVacaciones(n));
@@ -119,9 +124,9 @@ export default function RegistroForm({ modulo, sub, registro, trabajadorId, onCe
                     {c.encabezado.ayuda && <div className="form-seccion-ayuda"><Info size={14} />{c.encabezado.ayuda}</div>}
                   </div>
                 )}
-                <CampoForm def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
+                {!(c.auto && c.diasDe && esPermisoPorHoras(datos)) && <CampoForm def={c} valor={datos[c.clave]} onChange={(v) => cambiar(c.clave, v)}
                   onCalcular={c.calculo && !soloLectura ? calcularAhora : undefined}
-                  trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />
+                  trabajadores={trabajadores} vehiculos={vehiculos} areas={areas} />}
                 {c.resumen === "ausencia" && <ResumenAusencia datos={datos} inicio={c.noAntesDe} fin={c.clave} />}
               </Fragment>
             ))}
@@ -165,9 +170,13 @@ function ResumenAusencia({ datos, inicio, fin }) {
   const horas = Number(datos.horas);
   return (
     <div className="ancho ausr" aria-live="polite">
-      <div className="ausr-dias"><CalendarDays size={19} /><b>{dias.length}</b> {dias.length === 1 ? "día calendario" : "días calendario"}
-        <span className="muted"> · {fmtFecha(a)}{dias.length > 1 ? " al " + fmtFecha(dias[dias.length - 1]) : ""}</span>
-      </div>
+      {esPermisoPorHoras(datos) ? (
+        <div className="ausr-dias"><Clock size={19} /><span><b className="ausr-txt">Permiso por horas</b> <span className="muted">· {nombreDia(a).toLowerCase()} {fmtFecha(a)} · no se cuentan días</span></span></div>
+      ) : (
+        <div className="ausr-dias"><CalendarDays size={19} /><b>{dias.length}</b> {dias.length === 1 ? "día calendario" : "días calendario"}
+          <span className="muted"> · {fmtFecha(a)}{dias.length > 1 ? " al " + fmtFecha(dias[dias.length - 1]) : ""}</span>
+        </div>
+      )}
       {festivos.length > 0 && (
         <div className="ausr-linea"><Flag size={15} />{festivos.length} {festivos.length === 1 ? "festivo" : "festivos"} en el periodo: {festivos.map((f) => `${esFestivo(f)} (${fmtFecha(f)})`).join(" · ")}</div>
       )}

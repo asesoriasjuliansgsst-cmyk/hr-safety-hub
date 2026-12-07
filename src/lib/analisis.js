@@ -4,7 +4,7 @@
 //  a partir de reglas. El texto es una guía: debe validarlo el responsable.
 // =====================================================================
 import { sumar, trabajadoresEnMes } from "./registros";
-import { MESES, enPeriodo, fmtNum, nombreTrabajador } from "./util";
+import { MESES, enPeriodo, fmtNum, nombreTrabajador, esPermisoPorHoras } from "./util";
 
 const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const pct = (a, b) => (b ? (a / b) * 100 : 0);
@@ -36,7 +36,8 @@ const val = (r) => ({ dias: Number(r.datos?.dias) || 0, horas: Number(r.datos?.h
 export function calcularPeriodo({ registros, trabajadores, anio, mes, trabajadorId, area }) {
   const filtro = (r) => enPeriodo(r.fecha, anio, mes) && (!trabajadorId || r.trabajadorId === trabajadorId) && (!area || r.area === area);
   const regs = registros.filter(filtro);
-  const aus = regs.filter(esAusencia);
+  // Los permisos por horas no suman días (solo horas), aunque se hayan guardado con 1 día
+  const aus = regs.filter(esAusencia).map((r) => (esPermisoPorHoras(r.datos) && r.datos.dias ? { ...r, datos: { ...r.datos, dias: 0 } } : r));
   const pobl = trabajadorId ? trabajadores.filter((t) => t.id === trabajadorId) : area ? trabajadores.filter((t) => t.area === area) : trabajadores;
   const meses = mesesDe(anio, mes);
   const trabMes = meses.map((m) => (trabajadorId ? 1 : trabajadoresEnMes(pobl, anio, m)));

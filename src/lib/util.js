@@ -220,6 +220,10 @@ export function diasParaCumple(iso, hoy = new Date()) {
   return Math.round((c - h) / 86400000);
 }
 
+// Permiso por horas: un solo día y con hora de salida o de entrada.
+// En ese caso no se cuentan días, solo el tiempo ausente.
+export const esPermisoPorHoras = (d) => !!d?.fecha && (!d.fechaFin || d.fechaFin === d.fecha) && !!(d.horaInicio || d.horaFin);
+
 // ---------- Horas de ausencia según la jornada del trabajador ----------
 // Jornada por defecto si el trabajador no la tiene en su hoja de vida
 export const JORNADA_DEFECTO = { jornadaEntrada: "08:00", jornadaSalida: "17:00", almuerzoInicio: "12:00", almuerzoFin: "13:00" };

@@ -1006,6 +1006,7 @@ table.formato { width: 100%; border-collapse: collapse; margin-bottom: 18px; bac
 .ausr-dias { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 16px; }
 .ausr-dias .muted { flex-basis: auto; }
 .ausr-dias b { font-size: 26px; line-height: 1; color: var(--marino-2); }
+.ausr-dias b.ausr-txt { font-size: 16px; }
 .ausr-dias svg { align-self: center; color: #c76f00; }
 .ausr-linea { display: flex; gap: 8px; align-items: flex-start; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, #FF9500 30%, transparent); }
 .ausr-linea svg { color: #c76f00; }

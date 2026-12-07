@@ -202,7 +202,7 @@ export default function InformeAnalisis() {
           <div className="tabla-wrap">
             <table className="tabla">
               <thead><tr><th>Fecha</th><th>Tipo</th><th className="num">Días</th><th className="num">Horas</th></tr></thead>
-              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td><TipoPill tipo={r.datos?.tipoAusencia || r.datos?.causa} /></td><td className="num">{fmtNum(Number(r.datos?.dias) || 0)}</td><td className="num">{fmtNum(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
+              <tbody>{[...A.aus].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).map((r) => <tr key={r.id}><td>{fmtFecha(r.fecha)}</td><td><TipoPill tipo={r.datos?.tipoAusencia || r.datos?.causa} /></td><td className="num">{Number(r.datos?.dias) ? fmtNum(Number(r.datos.dias)) : "—"}</td><td className="num">{fmtNum(Number(r.datos?.horas) || 0)}</td></tr>)}</tbody>
               <tfoot><tr><td>Total</td><td /><td className="num">{fmtNum(sumar(A.aus, "dias"))}</td><td className="num">{fmtNum(sumar(A.aus, "horas"))}</td></tr></tfoot>
             </table>
           </div>
