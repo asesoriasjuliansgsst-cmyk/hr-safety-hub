@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { RefreshCw, Wrench, LogOut } from "lucide-react";
 import { modoNube, ultimoErrorNube, repararEquipo, diagnosticarNube } from "@/lib/nube";
-import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
+import { sistemaDe, subVisible } from "@/lib/modules";
 import { AuthProvider, useAuth, empresaBloqueada } from "@/lib/auth";
 import { ToastProvider, DialogoProvider } from "@/components/app/ui";
 import Shell from "@/components/app/Shell";
@@ -47,7 +48,19 @@ const CargaPantalla = () => <div className="carga-pantalla" role="status" aria-l
 import { CargandoMarca, PantallaSaludo } from "@/components/app/ui";
 
 // Fuerza a recrear la pantalla cuando cambia el parámetro de la ruta
-const ConClave = ({ C, p }) => { const params = useParams(); return <C key={params[p]} />; };
+const ConClave = ({ C, p }) => {
+  const params = useParams();
+  const loc = useLocation();
+  // Enlaces viejos de SG-SST o Recursos Humanos llevan al sistema integrado (los módulos repetidos, al que los reúne)
+  const sis = params.mod && sistemaDe(params.mod);
+  if (sis && sis.clave !== params.mod) {
+    const partes = loc.pathname.split("/");
+    partes[2] = sis.clave;
+    if (params.sub) partes[3] = subVisible(params.sub);
+    return <Navigate to={partes.join("/") + loc.search} replace />;
+  }
+  return <C key={params[p]} />;
+};
 
 // Pantalla de carga: si tarda demasiado o la nube responde con error, explica qué pasa
 // y ofrece reintentar, reparar los datos de este equipo o cerrar sesión.

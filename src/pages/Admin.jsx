@@ -10,7 +10,7 @@ import { Plus, ChevronLeft, ImagePlus, Lock, Unlock, Trash2, KeyRound, Download,
 import { useAuth, crearEmpresa, crearUsuario, cambiarClave, empresaBloqueada } from "@/lib/auth";
 import { modoNube, enviarCorreoClave } from "@/lib/nube";
 import { db, exportarTodo } from "@/lib/db";
-import { MODULOS, TIPOS_INFORME } from "@/lib/modules";
+import { SISTEMAS, TIPOS_INFORME, getModulo } from "@/lib/modules";
 import { leerImagen, fmtFecha, fmtDinero, diasHasta, sumarMeses, hoyISO, uid, descargar } from "@/lib/util";
 import { Chevron, Hoja, Switch, Tile, Vacio, Buscador, useAviso, useDialogo } from "@/components/app/ui";
 import { LogoEmpresa } from "@/components/app/Shell";
@@ -99,8 +99,23 @@ export function EmpresaDetalle() {
   if (!e) return <Vacio texto="Empresa no encontrada" />;
 
   const upd = (cambios) => db.empresas.update(id, cambios);
-  const setPermMod = (mod, activo) => upd({ permisos: { ...e.permisos, modulos: { ...e.permisos.modulos, [mod]: { ...e.permisos.modulos[mod], activo } } } });
-  const setPermSub = (mod, sub, v) => upd({ permisos: { ...e.permisos, modulos: { ...e.permisos.modulos, [mod]: { ...e.permisos.modulos[mod], subs: { ...e.permisos.modulos[mod].subs, [sub]: v } } } } });
+  // Un sistema puede agrupar varios módulos guardados (SST y Talento Humano = sgsst + rrhh)
+  const pmDe = (mod) => e.permisos?.modulos?.[mod] || { activo: false, subs: {} };
+  const setPermMod = (mods, activo) => upd({ permisos: { ...e.permisos, modulos: { ...e.permisos.modulos, ...Object.fromEntries(mods.map((m) => [m, { ...pmDe(m), activo }])) } } });
+  const setPermSub = (pares, v) => {
+    const modulos = { ...e.permisos.modulos };
+    for (const [m, sub] of pares) {
+      const actual = modulos[m] || pmDe(m);
+      // Si el módulo guardado estaba apagado, al encender un submódulo se enciende solo ese
+      const subs = !actual.activo && v ? Object.fromEntries((getModulo(m)?.submodulos || []).map((x) => [x.clave, false])) : { ...actual.subs };
+      modulos[m] = { ...actual, activo: actual.activo || v, subs: { ...subs, [sub]: v } };
+    }
+    return upd({ permisos: { ...e.permisos, modulos } });
+  };
+  const subActivo = (s, mod) => {
+    const pares = s.fusion ? [[s.origen, s.clave], [s.fusion.origen, s.fusion.clave]] : [[s.origen || mod, s.clave]];
+    return { pares, activo: pares.some(([m, x]) => pmDe(m).activo && pmDe(m).subs?.[x] !== false) };
+  };
   const setPermInf = (k, v) => upd({ permisos: { ...e.permisos, informes: { ...e.permisos.informes, [k]: v } } });
   const setPago = (k, v) => upd({ pago: { ...e.pago, [k]: v } });
 
@@ -184,18 +199,21 @@ export function EmpresaDetalle() {
       <div className="h2">¿Qué puede ver esta empresa?</div>
       <p className="muted" style={{ marginTop: -4 }}>Active o desactive sistemas, submódulos e informes. Los cambios se aplican de inmediato.</p>
       <div className="grilla-2">
-        {MODULOS.map((m) => {
-          const pm = e.permisos?.modulos?.[m.clave] || { activo: false, subs: {} };
+        {SISTEMAS.map((m) => {
+          const activo = m.incluye.some((x) => pmDe(x).activo);
           return (
             <div key={m.clave}>
               <div className="lista">
-                <div className="fila"><Tile icono={m.icono} color={m.color} /><div className="cuerpo"><div className="t1" style={{ fontWeight: 600 }}>{m.nombre}</div><div className="t2">{m.nombreLargo}</div></div><Switch checked={pm.activo} onChange={(v) => setPermMod(m.clave, v)} /></div>
-                {m.submodulos.map((s) => (
-                  <div key={s.clave} className="fila" style={{ opacity: pm.activo ? 1 : 0.45 }}>
-                    <Tile icono={s.icono} color={s.color} /><div className="cuerpo"><div className="t1" style={{ fontSize: 15 }}>{s.nombre}</div></div>
-                    <Switch disabled={!pm.activo} checked={pm.subs?.[s.clave] !== false} onChange={(v) => setPermSub(m.clave, s.clave, v)} />
-                  </div>
-                ))}
+                <div className="fila"><Tile icono={m.icono} color={m.color} /><div className="cuerpo"><div className="t1" style={{ fontWeight: 600 }}>{m.nombre}</div><div className="t2">{m.nombreLargo}</div></div><Switch checked={activo} onChange={(v) => setPermMod(m.incluye, v)} /></div>
+                {m.submodulos.map((s) => {
+                  const sa = subActivo(s, m.clave);
+                  return (
+                    <div key={s.clave} className="fila" style={{ opacity: activo ? 1 : 0.45 }}>
+                      <Tile icono={s.icono} color={s.color} /><div className="cuerpo"><div className="t1" style={{ fontSize: 15 }}>{s.nombre}</div>{s.grupo && <div className="t2">{s.grupo}</div>}</div>
+                      <Switch disabled={!activo} checked={activo && sa.activo} onChange={(v) => setPermSub(sa.pares, v)} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );

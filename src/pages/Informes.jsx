@@ -14,7 +14,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { ChevronLeft, BookOpenText, FileChartColumn, UserRound, Layers, Table2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getModulo, getSubmodulo } from "@/lib/modules";
+import { getModulo, getSubmodulo, tiposDe, vistaRegistro, enSistema, subVisible } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, indicadoresSST, subsVisibles, sumar, calcularAlertas } from "@/lib/registros";
 import { enPeriodo, MESES, MESES_CORTOS, fmtNum, fmtFecha, nombreTrabajador, normalizar, exportarExcel, diasHasta } from "@/lib/util";
 import { Tile, Chevron, Kpi, Vacio, FiltroPeriodo, BotonesInforme, EncabezadoInforme, Firmas, ModTile, Avatar, Buscador, Segmentado, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
@@ -51,13 +51,19 @@ function useBase() {
   return { ...auth, registros, trabajadores, vehiculos, areas, mapas, modulos };
 }
 
+// Sistema elegido al abrir el informe (acepta los nombres anteriores sgsst / rrhh)
+function sistemaInicial(q, modulos) {
+  const m = q && modulos.find((x) => x.clave === q || x.incluye?.includes(q));
+  return m?.clave || modulos[0]?.clave || "sst";
+}
+
 // ---------- Menú de informes ----------
 export default function Informes() {
   const { empresaId, puedeInforme } = useAuth();
   if (!empresaId) return <SinEmpresa />;
   const tipos = [
     { clave: "general", ruta: "/informes/analisis", nombre: "Informe general con análisis", desc: "Filtre por mes, año, área o trabajador. Incluye lectura del periodo y recomendaciones.", color: "#FF2D55", icono: <BookOpenText size={30} /> },
-    { clave: "modulo", ruta: "/informes/modulo", nombre: "Informes por módulo", desc: "SG-SST, RRHH y PESV con filtros por mes, año y área. Incluye indicadores de la Res. 0312.", color: "#34C759", icono: <FileChartColumn size={30} /> },
+    { clave: "modulo", ruta: "/informes/modulo", nombre: "Informes por módulo", desc: "SST y Talento Humano y PESV, con filtros por mes, año y área. Incluye indicadores de la Res. 0312.", color: "#34C759", icono: <FileChartColumn size={30} /> },
     { clave: "trabajador", ruta: "/informes/trabajador", nombre: "Informe ejecutivo por trabajador", desc: "Resumen de una página con todo lo de un trabajador.", color: "#007AFF", icono: <UserRound size={30} /> },
     { clave: "areas", ruta: "/informes/areas", nombre: "Informe por áreas", desc: "Comparativo de indicadores entre áreas.", color: "#FF9500", icono: <Layers size={30} /> },
     { clave: "general", ruta: "/informes/general", nombre: "Informe general de trabajadores", desc: "Una fila por trabajador con sus indicadores del periodo.", color: "#AF52DE", icono: <Table2 size={30} /> },
@@ -82,7 +88,7 @@ const SinPermiso = () => <><Volver /><div className="lista" style={{ marginTop: 
 export function InformeModulo() {
   const b = useBase();
   const [sp] = useSearchParams();
-  const [mod, setMod] = useState(sp.get("m") || b.modulos[0]?.clave || "sgsst");
+  const [mod, setMod] = useState(sistemaInicial(sp.get("m"), b.modulos));
   const [subSel, setSubSel] = useState("");
   const [anio, setAnio] = useState(new Date().getFullYear());
   const [mes, setMes] = useState(0);
@@ -90,14 +96,14 @@ export function InformeModulo() {
 
   const m = b.modulos.find((x) => x.clave === mod) || b.modulos[0];
   const subs = (m?.submodulos || []).filter((s) => !subSel || s.clave === subSel);
-  const delPeriodo = (s) => b.registros.filter((r) => r.tipo === s.clave && (s.clave === "vehiculos" || enPeriodo(r.fecha, anio, mes)) && (!area || r.area === area))
-    .sort((x, y) => (x.fecha || "").localeCompare(y.fecha || ""));
+  const delPeriodo = (s) => b.registros.filter((r) => tiposDe(s).includes(r.tipo) && enSistema(r, m.clave) && (s.clave === "vehiculos" || enPeriodo(r.fecha, anio, mes)) && (!area || r.area === area))
+    .sort((x, y) => (x.fecha || "").localeCompare(y.fecha || "")).map((r) => vistaRegistro(s, r));
 
   const porMes = MESES_CORTOS.map((nombre, i) => ({
-    nombre, total: b.registros.filter((r) => r.modulo === m?.clave && subs.some((s) => s.clave === r.tipo) && r.tipo !== "vehiculos" && enPeriodo(r.fecha, anio, i + 1) && (!area || r.area === area)).length,
+    nombre, total: b.registros.filter((r) => enSistema(r, m?.clave) && subs.some((s) => tiposDe(s).includes(r.tipo)) && r.tipo !== "vehiculos" && enPeriodo(r.fecha, anio, i + 1) && (!area || r.area === area)).length,
   }));
   const trabajadoresArea = area ? b.trabajadores.filter((t) => t.area === area) : b.trabajadores;
-  const verIndicadores = m?.clave === "sgsst" && m.submodulos.some((s) => s.clave === "accidentes");
+  const verIndicadores = ["sgsst", "sst"].includes(m?.clave) && m.submodulos.some((s) => s.clave === "accidentes");
   const ind = verIndicadores ? indicadoresSST(b.registros.filter((r) => !area || r.area === area), trabajadoresArea, anio, mes) : [];
 
   if (!b.empresaId) return <SinEmpresa />;
@@ -240,18 +246,19 @@ export function InformeTrabajador() {
     );
   }
 
-  const visibles = new Set(b.modulos.flatMap((m) => m.submodulos.map((s) => s.clave)));
+  const visibles = new Set(b.modulos.flatMap((m) => m.submodulos.flatMap(tiposDe)));
   const todos = b.registros.filter((r) => r.trabajadorId === t.id && visibles.has(r.tipo));
   const regs = todos.filter((r) => enPeriodo(r.fecha, anio, mes));
   const R = resumenTrabajador(regs);
   const examenVigente = resumenTrabajador(todos).examen;
   const alertas = calcularAlertas({ registros: todos, trabajadores: [t], puedeVer: b.puedeVer });
-  const ver = (mod, sub) => !!getSubmodulo(mod, sub) && b.puedeVer(mod, sub);
+  // En el sistema integrado, un módulo fusionado cuenta si la empresa tiene cualquiera de los dos
+  const ver = (mod, sub) => (!!getSubmodulo(mod, sub) && b.puedeVer(mod, sub)) || (["sgsst", "rrhh"].includes(mod) && b.puedeVer("sst", subVisible(sub)));
 
   function excel() {
     const hojas = [{ nombre: "Trabajador", filas: [{ Nombre: nombreTrabajador(t), Documento: t.documento, Cargo: t.cargo, Área: t.area, Estado: t.estado, Ingreso: fmtFecha(t.fechaIngreso), EPS: t.eps, AFP: t.afp, ARL: t.arl }] }];
     for (const m of b.modulos) for (const s of m.submodulos.filter((x) => x.porTrabajador)) {
-      const rr = regs.filter((r) => r.tipo === s.clave);
+      const rr = regs.filter((r) => tiposDe(s).includes(r.tipo)).map((r) => vistaRegistro(s, r));
       if (rr.length) hojas.push({ nombre: s.nombre, filas: filasExcel(s, rr, b.mapas) });
     }
     exportarExcel(`informe_${t.documento}_${anio}${mes ? "_" + MESES[mes - 1] : ""}`, hojas);
@@ -282,7 +289,7 @@ export function InformeTrabajador() {
         </div>
       </div>
 
-      {b.puedeVer("sgsst") && (<>
+      {["accidentes", "ausentismo", "capacitaciones", "examenes", "epp"].some((x) => ver("sgsst", x)) && (<>
         <div className="h2">Seguridad y salud en el trabajo</div>
         <div className="kpis">
           {ver("sgsst", "accidentes") && <Kpi etiqueta="Accidentes de trabajo" valor={R.accidentes} icono="Siren" color="var(--rojo)" pie={`${R.incidentes} incidentes · ${R.diasIncapacidad} días incap.`} />}
@@ -319,12 +326,12 @@ export function InformeTrabajador() {
       </div>
 
       {modo === "completo" && b.modulos.map((m) => m.submodulos.filter((s) => s.porTrabajador).map((s) => {
-        const rr = regs.filter((r) => r.tipo === s.clave).sort((x, y) => (x.fecha || "").localeCompare(y.fecha || ""));
+        const rr = regs.filter((r) => tiposDe(s).includes(r.tipo)).sort((x, y) => (x.fecha || "").localeCompare(y.fecha || "")).map((r) => vistaRegistro(s, r));
         if (!rr.length) return null;
         const cols = columnasDe(s).filter((c) => c.clave !== "trabajador");
         return (
           <div key={s.clave}>
-            <div className="h2" style={{ fontSize: 18 }}>{m.nombre} · {s.nombre}</div>
+            <div className="h2" style={{ fontSize: 18 }}>{s.grupo || m.nombre} · {s.nombre}</div>
             <div className="tabla-wrap"><table className="tabla">
               <thead><tr>{cols.map((c) => <th key={c.clave}>{c.etiqueta}</th>)}</tr></thead>
               <tbody>{rr.map((r) => <tr key={r.id}>{cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{valorCampo(c, r, b.mapas)}</td>)}</tr>)}</tbody>
@@ -357,10 +364,10 @@ export function InformeAreas() {
   const filas = areas.map((a) => {
     const regs = b.registros.filter((r) => (r.area || "Sin área") === a && enPeriodo(r.fecha, anio, mes));
     const fila = { area: a, trabajadores: b.trabajadores.filter((t) => t.area === a && t.estado !== "Retirado").length, total: 0 };
-    for (const s of subs) { fila[s.clave] = regs.filter((r) => r.tipo === s.clave).length; fila.total += fila[s.clave]; }
-    fila.diasAusencia = sumar(regs.filter((r) => r.tipo === "ausentismo"), "dias");
-    fila.horasCap = sumar(regs.filter((r) => r.tipo === "capacitaciones"), "horas");
-    fila.diasIncap = sumar(regs.filter((r) => r.tipo === "accidentes"), "diasIncapacidad");
+    for (const s of subs) { fila[s.clave] = regs.filter((r) => tiposDe(s).includes(r.tipo)).length; fila.total += fila[s.clave]; }
+    fila.diasAusencia = sumar(regs.filter((r) => ["ausentismo", "ausencias", "incapacidades"].includes(r.tipo)), "dias");
+    fila.horasCap = sumar(regs.filter((r) => ["capacitaciones", "formacion", "induccion"].includes(r.tipo)), "horas");
+    fila.diasIncap = sumar(regs.filter((r) => ["accidentes", "accidentesTrabajo"].includes(r.tipo)), "diasIncapacidad");
     return fila;
   });
   const conAccidentes = subs.some((s) => s.clave === "accidentes");
@@ -411,7 +418,7 @@ export function InformeGeneral() {
   if (!b.empresaId) return <SinEmpresa />;
   if (!b.puedeInforme("general")) return <SinPermiso />;
 
-  const v = (mod, sub) => !!getSubmodulo(mod, sub) && b.puedeVer(mod, sub);
+  const v = (mod, sub) => (!!getSubmodulo(mod, sub) && b.puedeVer(mod, sub)) || (["sgsst", "rrhh"].includes(mod) && b.puedeVer("sst", subVisible(sub)));
   const cols = [
     v("sgsst", "accidentes") && { k: "accidentes", e: "AT" },
     v("sgsst", "accidentes") && { k: "diasIncapacidad", e: "Días incap." },

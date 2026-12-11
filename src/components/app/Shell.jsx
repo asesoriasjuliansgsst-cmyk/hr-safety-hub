@@ -87,7 +87,14 @@ const Item = ({ to, icono, children, end }) => (
   </NavLink>
 );
 
-// Menú lateral por secciones: PRINCIPAL, MÓDULOS y ADMINISTRACIÓN
+// Agrupa los submódulos por su grupo (los que no tienen grupo quedan en "Módulos")
+function grupos(subs) {
+  const m = new Map();
+  for (const s of subs) { const g = s.grupo || "Módulos"; if (!m.has(g)) m.set(g, []); m.get(g).push(s); }
+  return [...m];
+}
+
+// Menú lateral por secciones: PRINCIPAL, MÓDULOS (por grupos) y ADMINISTRACIÓN
 function Menu_({ sistema }) {
   const { puedeVer, esSuper } = useAuth();
   const m = getModulo(sistema);
@@ -107,8 +114,14 @@ function Menu_({ sistema }) {
       {de("principal").map(sub)}
       {pag("cumpleanos")}
 
-      <div className="nav-sec">Módulos</div>
-      {de("modulos").length ? de("modulos").map(sub) : <div className="nav-vacio">Aún sin módulos</div>}
+      {/* En el sistema integrado los módulos se agrupan por tema (ausentismo y salud, SST, formación) */}
+      {grupos(de("modulos")).map(([titulo, lista]) => (
+        <div key={titulo} className="nav-grupo">
+          <div className="nav-sec">{titulo}</div>
+          {lista.map(sub)}
+        </div>
+      ))}
+      {!de("modulos").length && <><div className="nav-sec">Módulos</div><div className="nav-vacio">Aún sin módulos</div></>}
 
       <div className="nav-sec">Administración</div>
       {de("administracion").map(sub)}

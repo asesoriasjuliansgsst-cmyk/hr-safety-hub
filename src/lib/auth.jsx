@@ -11,7 +11,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { FRASES_BIENVENIDA, FRASES_DESPEDIDA, fraseAlAzar } from "./frases";
 import { db } from "./db";
 import { uid, diasHasta } from "./util";
-import { permisosPorDefecto } from "./modules";
+import { permisosPorDefecto, getModulo, getSubmodulo, sistemaDe } from "./modules";
 import {
   modoNube, auth, escucharSesion, ingresar, salir, hayAdministrador, perfilDoc, onSnapshot,
   iniciarSincronizacion, crearUsuarioNube, cambiarMiClave, cargarMarcaPublica,
@@ -281,14 +281,27 @@ export function AuthProvider({ children }) {
   // ¿Puede ver este módulo/submódulo/informe?
   const puedeVer = useCallback((mod, sub) => {
     if (esSuper) return true;
-    const pm = empresa?.permisos?.modulos?.[mod];
-    if (!pm?.activo) return false;
-    return sub ? pm.subs?.[sub] !== false : true;
+    const base = (m, x) => {
+      const pm = empresa?.permisos?.modulos?.[m];
+      if (!pm?.activo) return false;
+      return x ? pm.subs?.[x] !== false : true;
+    };
+    // Sistema integrado (SST + Talento Humano): se mira el módulo de origen de cada submódulo
+    const sis = getModulo(mod);
+    if (sis?.incluye) {
+      if (!sub) return sis.incluye.some((m) => base(m));
+      const s = sis.submodulos.find((x) => x.clave === sub);
+      if (s) return base(s.origen, s.clave) || (!!s.fusion && base(s.fusion.origen, s.fusion.clave));
+      return sis.incluye.some((m) => getSubmodulo(m, sub) && base(m, sub));
+    }
+    return base(mod, sub);
   }, [esSuper, empresa]);
 
   // Sistema elegido al iniciar sesión (SG-SST, RRHH o PESV). Dura mientras la pestaña esté abierta.
-  const [sistema, setSistema] = useState(() => { try { return sessionStorage.getItem("sistema"); } catch { return null; } });
-  const elegirSistema = useCallback((clave) => {
+  // SG-SST y Recursos Humanos ahora son un solo sistema: una elección guardada antes se lleva al integrado
+  const [sistema, setSistema] = useState(() => { try { const v = sessionStorage.getItem("sistema"); return v ? sistemaDe(v)?.clave || v : null; } catch { return null; } });
+  const elegirSistema = useCallback((c) => {
+    const clave = c ? sistemaDe(c)?.clave || c : c;
     try { clave ? sessionStorage.setItem("sistema", clave) : sessionStorage.removeItem("sistema"); } catch { /* sin almacenamiento */ }
     setSistema(clave);
   }, []);
