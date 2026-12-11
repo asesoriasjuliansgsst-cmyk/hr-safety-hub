@@ -6,15 +6,15 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
-import { ChevronLeft, ChevronRight, Cake, FileChartColumn } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cake, FileChartColumn, X, Clock, CalendarDays, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { getModulo, getSubmodulo } from "@/lib/modules";
+import { getModulo, getSubmodulo, COLORES_AUSENTISMO } from "@/lib/modules";
 import { calcularAlertas, sumar, mapasDe, indicadoresSST, trabajadoresEnMes } from "@/lib/registros";
 import {
   MESES, MESES_CORTOS, enPeriodo, fmtFecha, fmtNum, hoyISO, nombreTrabajador, normalizar, fechasEntre, festivosColombia,
-  edad, diasParaCumple, nombreDia, exportarExcel,
+  edad, diasParaCumple, nombreDia, exportarExcel, horasAusencia, JORNADA_DEFECTO, fmtHora, esFestivo, esPermisoPorHoras, fmtHorasMin,
 } from "@/lib/util";
-import { Kpi, Tile, Vacio, ModTile, Buscador, FiltroPeriodo, Avatar, BotonesInforme, Icono, useTrabajadores, useVehiculos } from "@/components/app/ui";
+import { Kpi, Tile, Vacio, ModTile, Buscador, FiltroPeriodo, Avatar, BotonesInforme, Icono, TipoPill, useTrabajadores, useVehiculos } from "@/components/app/ui";
 import RegistroForm from "@/components/app/RegistroForm";
 import { SinEmpresa, useRegistrosEmpresa, ResumenAdmin } from "./Inicio";
 
@@ -127,7 +127,7 @@ function EstadoGeneralIn() {
       const k = r.datos.tipoAusencia || r.datos.tipoIncapacidad || "Otro";
       mapa.set(k, (mapa.get(k) || 0) + (Number(r.datos.dias) || 0));
     }
-    dona = { titulo: `Días perdidos por tipo de ausencia (${anio})`, datos: [...mapa].map(([name, value]) => ({ name, value })).filter((d) => d.value > 0) };
+    dona = { titulo: `Días perdidos por tipo de ausencia (${anio})`, datos: [...mapa].map(([name, value]) => ({ name, value, color: COLORES_AUSENTISMO[name] })).filter((d) => d.value > 0) };
   } else {
     dona = { titulo: `Registros por módulo (${anio})`, datos: subs.map((s) => ({ name: s.nombre, value: registros.filter((r) => r.tipo === s.clave && enPeriodo(r.fecha, anio)).length, color: s.color })).filter((d) => d.value > 0) };
   }
@@ -193,6 +193,53 @@ function EstadoGeneralIn() {
 
 const CON_RANGO = ["vacaciones", "ausencias", "incapacidades", "ausentismo"];
 
+// Horas que el trabajador faltó en un día concreto de su ausencia (según su jornada).
+// En ausencias de varios días, los domingos y festivos no suman horas.
+function horasDelDia(r, f) {
+  const d = r.datos || {};
+  const fin = d.fechaFin && d.fechaFin >= r.fecha ? d.fechaFin : r.fecha;
+  if (fin !== r.fecha && (new Date(f + "T12:00").getDay() === 0 || esFestivo(f))) return 0;
+  // Si el registro no tiene jornada (vacaciones, incapacidades), se usa la jornada por defecto con almuerzo
+  const jornada = d.jornadaEntrada ? {} : JORNADA_DEFECTO;
+  return horasAusencia({ ...jornada, ...d, fecha: f, fechaFin: f, horaInicio: f === r.fecha ? d.horaInicio : "", horaFin: f === fin ? d.horaFin : "" }) || 0;
+}
+
+// Ventana emergente del calendario: quiénes faltaron ese día, cuántas horas y cuántos días
+function VentanaDia({ fecha, festivo, ausencias, arriba, derecha, onCerrar }) {
+  const diasCompletos = ausencias.filter((a) => !a.porHoras).length;
+  const horas = ausencias.reduce((s, a) => s + a.horas, 0);
+  const personas = new Set(ausencias.map((a) => a.trabajadorId)).size;
+  return (
+    <div className={"cal-pop" + (arriba ? " arriba" : "") + (derecha ? " derecha" : "")} role="dialog" aria-label={`Ausencias del ${fmtFecha(fecha)}`} onClick={(e) => e.stopPropagation()}>
+      <div className="cal-pop-cab">
+        <div>
+          <b>{nombreDia(fecha)} {fmtFecha(fecha)}</b>
+          {festivo && <div className="cal-pop-fest">Festivo: {festivo}</div>}
+        </div>
+        <button type="button" className="cal-pop-cerrar" onClick={onCerrar} aria-label="Cerrar"><X size={16} /></button>
+      </div>
+      <div className="cal-pop-totales">
+        <div><UserRound size={15} /><b>{personas}</b> {personas === 1 ? "trabajador ausente" : "trabajadores ausentes"}</div>
+        <div><CalendarDays size={15} /><b>{diasCompletos}</b> {diasCompletos === 1 ? "día perdido" : "días perdidos"}</div>
+        <div><Clock size={15} /><b>{horas ? fmtHorasMin(horas) : "0 horas"}</b> de ausencia</div>
+      </div>
+      <div className="cal-pop-lista">
+        {ausencias.map((a) => (
+          <div key={a.id} className="cal-pop-item">
+            <div className="cal-pop-nombre">{a.nombre}</div>
+            <div className="cal-pop-fila"><TipoPill tipo={a.tipo} /></div>
+            <div className="cal-pop-dato">
+              <span>{a.porHoras ? "Permiso por horas" : a.total > 1 ? `1 día · día ${a.n} de ${a.total}` : "1 día"}</span>
+              <b>{a.horas ? fmtHorasMin(a.horas) : "sin horas laborales"}</b>
+            </div>
+            {a.rango && <div className="cal-pop-rango">{a.rango}</div>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Calendario mensual con festivos, cumpleaños y novedades
 function Calendario({ registros, subs, trabajadores, mapas }) {
   const hoy = new Date();
@@ -207,19 +254,35 @@ function Calendario({ registros, subs, trabajadores, mapas }) {
   const eventos = useMemo(() => {
     const ev = {};
     const add = (dia, e) => { (ev[dia] ||= []).push(e); };
+    const aus = {};
     for (const r of registros) {
       const s = subMap.get(r.tipo);
       if (!s || !r.fecha) continue;
       // Vacaciones, ausencias e incapacidades se pintan en todos los días que duran
       const fin = CON_RANGO.includes(r.tipo) && r.datos.fechaFin >= r.fecha ? r.datos.fechaFin : r.fecha;
-      for (const f of fechasEntre(r.fecha, fin)) if (f.startsWith(pref)) add(f, { id: r.id + f, color: s.color, texto: s.porTrabajador ? primerNombre(mapas.trabajadores.get(r.trabajadorId)) : s.nombre, titulo: `${s.nombre}${s.porTrabajador ? " · " + nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) : ""}` });
+      const todas = fechasEntre(r.fecha, fin);
+      const esAus = CON_RANGO.includes(r.tipo) && s.porTrabajador;
+      const tipo = r.datos.tipoAusencia || r.datos.causa || (r.tipo === "incapacidades" ? r.datos.tipoIncapacidad || "Incapacidad" : s.nombre);
+      const porHoras = esAus && esPermisoPorHoras({ ...r.datos, fecha: r.fecha });
+      todas.forEach((f, k) => {
+        if (!f.startsWith(pref)) return;
+        add(f, { id: r.id + f, color: s.color, aus: esAus, texto: s.porTrabajador ? primerNombre(mapas.trabajadores.get(r.trabajadorId)) : s.nombre, titulo: `${s.nombre}${s.porTrabajador ? " · " + nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) : ""}` });
+        if (esAus) (aus[f] ||= []).push({
+          id: r.id + f, trabajadorId: r.trabajadorId, nombre: nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)), tipo, porHoras,
+          horas: horasDelDia(r, f), n: k + 1, total: todas.length,
+          rango: porHoras ? `${r.datos.horaInicio ? fmtHora(r.datos.horaInicio) : "Ingreso"} – ${r.datos.horaFin ? fmtHora(r.datos.horaFin) : "Salida"}` : "",
+        });
+      });
     }
     for (const t of trabajadores) {
       if (!t.fechaNacimiento || Number(t.fechaNacimiento.slice(5, 7)) !== m) continue;
       add(`${pref}-${t.fechaNacimiento.slice(8, 10)}`, { id: "c" + t.id, cumple: true, texto: primerNombre(t), titulo: `Cumpleaños de ${nombreTrabajador(t)}` });
     }
-    return ev;
+    return { ev, aus };
   }, [registros, trabajadores, pref, m, mapas]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Día con la ventana emergente abierta (al pasar el cursor, o al tocar en el celular)
+  const [abierto, setAbierto] = useState(null);
+  const [fijo, setFijo] = useState(false);
 
   const primero = new Date(y, m - 1, 1);
   const offset = (primero.getDay() + 6) % 7; // semana inicia el lunes
@@ -241,17 +304,32 @@ function Calendario({ registros, subs, trabajadores, mapas }) {
           if (!d) return <div key={"v" + i} className="cal-dia vacio" />;
           const f = `${pref}-${String(d).padStart(2, "0")}`;
           const fest = festivos[f];
-          const ev = eventos[f] || [];
+          const ev = eventos.ev[f] || [];
+          const ausDia = eventos.aus[f] || [];
+          const con = ausDia.length > 0;
+          const fila = Math.floor(i / 7), filas = Math.ceil(celdas.length / 7);
           return (
-            <div key={f} className={"cal-dia" + (fest ? " festivo" : "") + (f === hoyS ? " hoy" : "") + (i % 7 === 6 ? " domingo" : "")}>
+            <div key={f} className={"cal-dia" + (fest ? " festivo" : "") + (f === hoyS ? " hoy" : "") + (i % 7 === 6 ? " domingo" : "") + (con ? " con-aus" : "") + (abierto === f ? " activo" : "")}
+              tabIndex={con ? 0 : undefined} aria-haspopup={con ? "dialog" : undefined}
+              onMouseEnter={con ? () => { if (!fijo) setAbierto(f); } : undefined}
+              onMouseLeave={con ? () => { if (!fijo) setAbierto(null); } : undefined}
+              onFocus={con ? () => setAbierto(f) : undefined}
+              onBlur={con ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setAbierto(null); setFijo(false); } } : undefined}
+              onClick={con ? () => { if (abierto === f && fijo) { setAbierto(null); setFijo(false); } else { setAbierto(f); setFijo(true); } } : undefined}
+              onKeyDown={con ? (e) => { if (e.key === "Escape") { setAbierto(null); setFijo(false); } } : undefined}>
+              {con && <span className="cal-aus-cifra" aria-hidden="true">{ausDia.length}</span>}
               <div className="cal-num">{d}</div>
               {fest && <div className="cal-fest" title={fest}>{fest}</div>}
               {ev.slice(0, 3).map((e) => (
-                <div key={e.id} className={"cal-ev" + (e.cumple ? " cumple" : "")} style={e.color ? { "--c": e.color } : undefined} title={e.titulo}>
+                <div key={e.id} className={"cal-ev" + (e.cumple ? " cumple" : "")} style={e.color ? { "--c": e.color } : undefined} title={e.aus ? undefined : e.titulo}>
                   {e.cumple && <Cake size={11} />}{e.texto}
                 </div>
               ))}
-              {ev.length > 3 && <div className="cal-mas" title={ev.slice(3).map((e) => e.titulo).join("\n")}>+{ev.length - 3} más</div>}
+              {ev.length > 3 && <div className="cal-mas" title={con ? undefined : ev.slice(3).map((e) => e.titulo).join("\n")}>+{ev.length - 3} más</div>}
+              {abierto === f && con && (
+                <VentanaDia fecha={f} festivo={fest} ausencias={ausDia} arriba={fila >= filas - 2 && filas > 3} derecha={i % 7 >= 4}
+                  onCerrar={() => { setAbierto(null); setFijo(false); }} />
+              )}
             </div>
           );
         })}
