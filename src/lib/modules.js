@@ -79,6 +79,21 @@ export const MODULOS = [
     icono: "ShieldCheck",
     submodulos: [
       {
+        clave: "ausentismo",
+        nombre: "Ausentismo e incapacidades",
+        icono: "CalendarX",
+        color: "#FF9500",
+        porTrabajador: true,
+        campos: [
+          // La clave "causa" se conserva para no perder los registros ya guardados
+          { clave: "causa", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO, colores: "ausentismo" },
+          ...CAMPOS_TIEMPO_AUSENCIA,
+          { clave: "diagnostico", etiqueta: "Diagnóstico (CIE-10)", tipo: "texto" },
+          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
+        ],
+        columnas: ["fecha", "trabajador", "causa", "dias", "horas"],
+      },
+      {
         clave: "accidentes",
         nombre: "Accidentes e incidentes",
         icono: "Siren",
@@ -98,21 +113,6 @@ export const MODULOS = [
           { clave: "descripcion", etiqueta: "Descripción", tipo: "texto", largo: true },
         ],
         columnas: ["fecha", "trabajador", "tipoEvento", "gravedad", "diasIncapacidad"],
-      },
-      {
-        clave: "ausentismo",
-        nombre: "Ausentismo e incapacidades",
-        icono: "CalendarX",
-        color: "#FF9500",
-        porTrabajador: true,
-        campos: [
-          // La clave "causa" se conserva para no perder los registros ya guardados
-          { clave: "causa", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO, colores: "ausentismo" },
-          ...CAMPOS_TIEMPO_AUSENCIA,
-          { clave: "diagnostico", etiqueta: "Diagnóstico (CIE-10)", tipo: "texto" },
-          { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
-        ],
-        columnas: ["fecha", "trabajador", "causa", "dias", "horas"],
       },
       {
         clave: "capacitaciones",
