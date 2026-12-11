@@ -1,6 +1,6 @@
 // Lógica de registros, alertas e indicadores para los informes.
 import { db } from "./db";
-import { MODULOS, getSubmodulo } from "./modules";
+import { SISTEMAS, getSubmodulo } from "./modules";
 import { uid, fmtFecha, fmtNum, fmtHora, fmtDuracion, fmtHorasMin, esPermisoPorHoras, diasHasta, enPeriodo, nombreTrabajador } from "./util";
 
 export async function guardarRegistro({ id, empresaId, modulo, tipo, trabajadorId, datos, usuarioId }) {
@@ -123,12 +123,14 @@ export function indicadoresSST(registros, trabajadores, anio, mes) {
   const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
   return meses.map((m) => {
     const n = trabajadoresEnMes(trabajadores, anio, m) || 0;
-    const acc = registros.filter((r) => r.tipo === "accidentes" && enPeriodo(r.fecha, anio, m));
-    const at = acc.filter((r) => ["Accidente de trabajo", "Accidente mortal"].includes(r.datos?.tipoEvento));
+    // Accidentes de SG-SST y de Recursos Humanos (ahora son un solo módulo)
+    const acc = registros.filter((r) => (r.tipo === "accidentes" || r.tipo === "accidentesTrabajo") && enPeriodo(r.fecha, anio, m));
+    const at = acc.filter((r) => ["Accidente de trabajo", "Accidente grave", "Accidente mortal"].includes(r.datos?.tipoEvento));
     const mortales = acc.filter((r) => r.datos?.tipoEvento === "Accidente mortal" || r.datos?.gravedad === "Mortal");
     const el = acc.filter((r) => r.datos?.tipoEvento === "Enfermedad laboral");
     const diasAT = sumar(at, "diasIncapacidad") + sumar(at, "diasCargados");
-    const aus = registros.filter((r) => r.tipo === "ausentismo" && enPeriodo(r.fecha, anio, m));
+    // Ausentismo: ausencias (SG-SST y RRHH) e incapacidades; los permisos por horas no suman días
+    const aus = registros.filter((r) => ["ausentismo", "ausencias", "incapacidades"].includes(r.tipo) && enPeriodo(r.fecha, anio, m));
     const diasAus = sumar(aus, "dias");
     const programados = n * 30;
     return {
@@ -145,5 +147,6 @@ export function mapasDe(trabajadores, vehiculos) {
   return { trabajadores: new Map(trabajadores.map((t) => [t.id, t])), vehiculos: new Map(vehiculos.map((v) => [v.id, v])) };
 }
 
+// Sistemas tal como los ve el usuario (SST y Talento Humano integrado + PESV)
 export const subsVisibles = (puedeVer) =>
-  MODULOS.filter((m) => puedeVer(m.clave)).map((m) => ({ ...m, submodulos: m.submodulos.filter((s) => puedeVer(m.clave, s.clave)) }));
+  SISTEMAS.filter((m) => puedeVer(m.clave)).map((m) => ({ ...m, submodulos: m.submodulos.filter((s) => puedeVer(m.clave, s.clave)) }));

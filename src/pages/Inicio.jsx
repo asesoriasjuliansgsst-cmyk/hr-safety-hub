@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Bell, Building2, FileChartColumn } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MODULOS } from "@/lib/modules";
+import { SISTEMAS, enSistema } from "@/lib/modules";
 import { calcularAlertas, sumar } from "@/lib/registros";
 import { enPeriodo, fmtFecha, diasHasta, fmtDinero } from "@/lib/util";
 import { Kpi, Tile, Chevron, useTrabajadores, Vacio, ModTile } from "@/components/app/ui";
@@ -83,17 +83,17 @@ export default function Inicio() {
           <div className="h2">Resumen {anio}</div>
           <div className="kpis">
             <Kpi etiqueta="Trabajadores activos" valor={activos} icono="Users" color="var(--azul)" />
-            {puedeVer("sgsst", "accidentes") && <Kpi etiqueta="Accidentes de trabajo" valor={delAnio("accidentes").filter((r) => r.datos.tipoEvento !== "Incidente").length} icono="Siren" color="var(--rojo)" pie="en el año" />}
-            {puedeVer("sgsst", "ausentismo") && <Kpi etiqueta="Días de ausentismo" valor={sumar(registros.filter((r) => r.tipo === "ausentismo" && enPeriodo(r.fecha, anio, mes)), "dias")} icono="CalendarX" color="var(--naranja)" pie="este mes" />}
-            {puedeVer("sgsst", "capacitaciones") && <Kpi etiqueta="Horas de capacitación" valor={sumar(delAnio("capacitaciones"), "horas")} icono="GraduationCap" color="var(--verde)" pie="en el año" />}
+            {puedeVer("sst", "accidentes") && <Kpi etiqueta="Accidentes de trabajo" valor={[...delAnio("accidentes"), ...delAnio("accidentesTrabajo")].filter((r) => r.datos.tipoEvento !== "Incidente").length} icono="Siren" color="var(--rojo)" pie="en el año" />}
+            {puedeVer("sst", "ausencias") && <Kpi etiqueta="Días de ausentismo" valor={sumar(registros.filter((r) => ["ausentismo", "ausencias", "incapacidades"].includes(r.tipo) && enPeriodo(r.fecha, anio, mes)), "dias")} icono="CalendarX" color="var(--naranja)" pie="este mes" />}
+            {puedeVer("sst", "formacion") && <Kpi etiqueta="Horas de formación" valor={sumar([...delAnio("capacitaciones"), ...delAnio("formacion"), ...delAnio("induccion")], "horas")} icono="GraduationCap" color="var(--verde)" pie="en el año" />}
             <Kpi etiqueta="Alertas" valor={alertas.length} icono="TriangleAlert" color={alertas.length ? "var(--naranja)" : undefined} pie="próximos 30 días" />
           </div>
 
           <div className="h2">Sistemas</div>
           <div className="mod-grilla">
-            {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
-              <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}
-                desc={m.nombreLargo} dato={registros.filter((r) => r.modulo === m.clave).length} datoPie="registros" />
+            {SISTEMAS.filter((m) => puedeVer(m.clave)).map((m) => (
+              <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.nombre}
+                desc={m.nombreLargo} dato={registros.filter((r) => enSistema(r, m.clave)).length} datoPie="registros" />
             ))}
             <ModTile to="/trabajadores" icono="Users" color="#5856D6" titulo="Trabajadores" desc="Hojas de vida y buscador" />
             <ModTile to="/informes" icono={<FileChartColumn size={30} />} color="#FF2D55" titulo="Informes" desc="Por módulo, trabajador y área" />

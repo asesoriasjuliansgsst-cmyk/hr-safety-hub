@@ -1,7 +1,7 @@
 // =====================================================================
 //  ELECCIÓN DEL SISTEMA AL INICIAR SESIÓN
-//  La persona escoge a qué sistema ingresa: SG-SST, Recursos Humanos
-//  o PESV. Solo se muestran los que el administrador habilitó.
+//  La persona escoge a qué sistema ingresa: SST y Talento Humano
+//  (SG-SST y Recursos Humanos integrados) o PESV. Solo se muestran los que el administrador habilitó.
 // =====================================================================
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -9,7 +9,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, LogOut } from "lucide-react";
 import { useAuth, empresaBloqueada } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MODULOS } from "@/lib/modules";
+import { SISTEMAS } from "@/lib/modules";
 import { useMarca } from "@/lib/marca";
 import { Tile } from "@/components/app/ui";
 import { LogoEmpresa } from "@/components/app/Shell";
@@ -19,7 +19,7 @@ export default function SelectorSistema() {
   const marca = useMarca();
   const nav = useNavigate();
   const empresas = useLiveQuery(() => (esSuper ? db.empresas.orderBy("nombre").toArray() : []), [esSuper], []);
-  const sistemas = MODULOS.filter((m) => puedeVer(m.clave));
+  const sistemas = SISTEMAS.filter((m) => puedeVer(m.clave));
 
   // Si la empresa tiene un solo sistema habilitado, entra directo
   useEffect(() => {
@@ -72,7 +72,7 @@ export default function SelectorSistema() {
               return (
                 <button key={m.clave} className="selector-tarjeta" style={{ "--color-mod": m.color }} onClick={() => entrar(m.clave)}>
                   <Tile icono={m.icono} color={m.color} grande />
-                  <div className="selector-mod-nombre">{m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}</div>
+                  <div className="selector-mod-nombre">{m.nombre}</div>
                   <div className="selector-mod-desc">{m.nombreLargo}</div>
                   <div className="selector-mod-norma">{m.norma}</div>
                   <ul className="selector-mod-subs">

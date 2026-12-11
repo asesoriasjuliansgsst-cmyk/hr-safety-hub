@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, ChevronLeft, UserRound, X, FileChartColumn as IcoGeneral } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { MODULOS, getModulo, getSubmodulo } from "@/lib/modules";
+import { SISTEMAS, getModulo, getSubmodulo, tiposDe, vistaRegistro, enSistema, destinoRegistro } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe, filasExcel, trabajadoresEnMes } from "@/lib/registros";
 import { enPeriodo, normalizar, nombreTrabajador, exportarExcel, MESES, fmtNum } from "@/lib/util";
 import { Tile, Chevron, Buscador, Vacio, FiltroPeriodo, ModTile, Icono, Segmentado, Hoja, SelectorTrabajador, TipoPill, TiempoAusente, useTrabajadores, useVehiculos, useAreas } from "@/components/app/ui";
@@ -19,8 +19,8 @@ export function ListaModulos() {
       <h1 className="titulo-grande">Módulos</h1>
       <p className="subtitulo">Sistemas habilitados para su empresa</p>
       <div className="mod-grilla">
-        {MODULOS.filter((m) => puedeVer(m.clave)).map((m) => (
-          <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.clave === "rrhh" ? "Recursos Humanos" : m.nombre} desc={m.nombreLargo} />
+        {SISTEMAS.filter((m) => puedeVer(m.clave)).map((m) => (
+          <ModTile key={m.clave} to={`/m/${m.clave}`} icono={m.icono} color={m.color} titulo={m.nombre} desc={m.nombreLargo} />
         ))}
       </div>
     </>
@@ -41,19 +41,19 @@ export function Modulo() {
       <div className="mod-hero" style={{ "--c": m.color }}>
         <span className="mod-tile-icono" style={{ "--c": m.color }}><Icono nombre={m.icono} size={38} strokeWidth={2.1} /></span>
         <div style={{ position: "relative", zIndex: 1 }}>
-          <h1>{m.clave === "rrhh" ? "Recursos Humanos" : m.nombre}</h1>
+          <h1>{m.nombre}</h1>
           <p>{m.nombreLargo}<br /><span style={{ fontSize: 12.5, opacity: .8 }}>{m.norma}</span></p>
         </div>
       </div>
       {m.submodulos.length === 0 && (
         <div className="tarjeta vacio-sistema">
           <span className="mod-tile-icono" style={{ "--c": m.color }}><Icono nombre={m.icono} size={30} /></span>
-          <div><b>Este sistema aún no tiene módulos</b><div className="muted">Los módulos de {m.clave === "rrhh" ? "Recursos Humanos" : m.nombre} se agregarán próximamente.</div></div>
+          <div><b>Este sistema aún no tiene módulos</b><div className="muted">Los módulos de {m.nombre} se agregarán próximamente.</div></div>
         </div>
       )}
       <div className="mod-grilla">
         {m.submodulos.filter((s) => puedeVer(mod, s.clave)).map((s) => {
-          const regs = registros.filter((r) => r.tipo === s.clave);
+          const regs = registros.filter((r) => enSistema(r, mod) && tiposDe(s).includes(r.tipo));
           return (
             <ModTile key={s.clave} to={`/m/${mod}/${s.clave}`} icono={s.icono} color={s.color} titulo={s.nombre}
               dato={regs.filter((r) => enPeriodo(r.fecha, anio)).length} datoPie={`registros en ${anio}`} />
@@ -95,14 +95,15 @@ export function Submodulo() {
     const n = normalizar(q);
     const todoPeriodo = s.clave === "vehiculos"; // los vehículos no se filtran por fecha
     return registros
-      .filter((r) => r.tipo === s.clave)
+      .filter((r) => tiposDe(s).includes(r.tipo) && enSistema(r, mod))
+      .map((r) => vistaRegistro(s, r))
       .filter((r) => todoPeriodo || enPeriodo(r.fecha, anio, mes))
       .filter((r) => !area || r.area === area)
       .filter((r) => !tFiltro || r.trabajadorId === tFiltro)
       .filter((r) => !rev || (rev === "pendiente" ? !r.datos?.revisado : rev === "sin" ? r.datos?.revisado && r.datos?.revisionSinObs : r.datos?.revisado && !r.datos?.revisionSinObs))
       .filter((r) => !n || normalizar(nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) + " " + (mapas.trabajadores.get(r.trabajadorId)?.documento || "") + " " + Object.values(r.datos || {}).join(" ")).includes(n))
       .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
-  }, [registros, s, anio, mes, area, q, rev, mapas, tFiltro]);
+  }, [registros, s, anio, mes, area, q, rev, mapas, tFiltro, mod]);
 
   // Control de ausentismo: trabajadores activos sin ninguna ausencia con los mismos filtros
   const esAusentismo = s?.clave === "ausencias" || s?.clave === "ausentismo";
@@ -110,9 +111,9 @@ export function Submodulo() {
     if (!esAusentismo) return { lista: [], total: 0 };
     const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
     const activos = trabajadores.filter((t) => (!area || t.area === area) && meses.some((x) => trabajadoresEnMes([t], anio, x) > 0));
-    const con = new Set(registros.filter((r) => r.tipo === s.clave && enPeriodo(r.fecha, anio, mes)).map((r) => r.trabajadorId));
+    const con = new Set(registros.filter((r) => tiposDe(s).includes(r.tipo) && enPeriodo(r.fecha, anio, mes)).map((r) => r.trabajadorId));
     return { lista: activos.filter((t) => !con.has(t.id)).sort((a, b) => nombreTrabajador(a).localeCompare(nombreTrabajador(b))), total: activos.length };
-  }, [esAusentismo, trabajadores, registros, s, anio, mes, area]);
+  }, [esAusentismo, trabajadores, registros, s, anio, mes, area]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Informe individual del trabajador filtrado, con el mes y año de la pantalla
   const abrirInforme = () => nav(`/informes/analisis?t=${encodeURIComponent(tFiltro)}&anio=${anio}&mes=${mes}&volver=${encodeURIComponent(`/m/${mod}/${sub}?t=${tFiltro}&anio=${anio}&mes=${mes}`)}`);
@@ -188,7 +189,7 @@ export function Submodulo() {
             <thead><tr>{cols.map((c) => <th key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{c.etiqueta}</th>)}</tr></thead>
             <tbody>
               {lista.map((r) => (
-                <tr key={r.id} className="clic" onClick={() => setForm({ registro: r })}>
+                <tr key={r.id} className="clic" onClick={() => setForm({ registro: registros.find((x) => x.id === r.id) || r })}>
                   {cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{c.formato === "revision"
                     ? <span className={"pill " + (!r.datos?.revisado ? "naranja" : r.datos?.revisionSinObs ? "verde" : "azul")} title={r.datos?.revisionObs || ""}>{!r.datos?.revisado ? "Pendiente" : r.datos?.revisionSinObs ? "Sin observaciones" : "Con observaciones"}</span>
                     : c.colores ? <TipoPill tipo={r.datos?.[c.clave]} />
@@ -201,7 +202,7 @@ export function Submodulo() {
         </div>
       )}
       {!(vista === "sin" && esAusentismo && !tFiltro) && <p className="muted" style={{ fontSize: 13 }}>{lista.length} registros. Toque una fila para ver o editar.</p>}
-      {form && <RegistroForm modulo={mod} sub={s} registro={form.registro} onCerrar={() => setForm(null)} />}
+      {form && <RegistroForm {...destinoRegistro(mod, s, form.registro, puedeVer)} registro={form.registro} onCerrar={() => setForm(null)} />}
       {informeGen && <InformeGeneralAusentismo areas={areas} anio={anio} mes={mes} area={area} volver={`/m/${mod}/${sub}?anio=${anio}&mes=${mes}`} onCerrar={() => setInformeGen(false)} />}
       {informeInd && <InformeIndividual trabajadores={trabajadores} anio={anio} mes={mes} volver={`/m/${mod}/${sub}`} onCerrar={() => setInformeInd(false)} />}
     </>

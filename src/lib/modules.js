@@ -101,15 +101,19 @@ export const MODULOS = [
         porTrabajador: true,
         campos: [
           { clave: "fecha", etiqueta: "Fecha del evento", tipo: "fecha", requerido: true },
+          { clave: "hora", etiqueta: "Hora", tipo: "hora" },
           { clave: "tipoEvento", etiqueta: "Tipo de evento", tipo: "lista", requerido: true,
-            opciones: ["Accidente de trabajo", "Incidente", "Enfermedad laboral", "Accidente mortal"] },
+            opciones: ["Accidente de trabajo", "Incidente", "Accidente grave", "Enfermedad laboral", "Accidente mortal"] },
           { clave: "gravedad", etiqueta: "Gravedad", tipo: "lista", opciones: ["Leve", "Grave", "Mortal"] },
           { clave: "lugar", etiqueta: "Lugar", tipo: "texto" },
           { clave: "parteCuerpo", etiqueta: "Parte del cuerpo afectada", tipo: "texto" },
+          { clave: "tipoLesion", etiqueta: "Tipo de lesión", tipo: "texto" },
           { clave: "diasIncapacidad", etiqueta: "Días de incapacidad", tipo: "numero", metrica: true },
           { clave: "diasCargados", etiqueta: "Días cargados", tipo: "numero", metrica: true },
           { clave: "reportadoArl", etiqueta: "¿Reportado a la ARL (FURAT)?", tipo: "si_no" },
+          { clave: "numeroFurat", etiqueta: "N.º de FURAT", tipo: "texto" },
           { clave: "investigado", etiqueta: "¿Investigado?", tipo: "si_no" },
+          { clave: "fechaInvestigacion", etiqueta: "Plazo de investigación (15 días)", tipo: "fecha", alerta: true },
           { clave: "descripcion", etiqueta: "Descripción", tipo: "texto", largo: true },
         ],
         columnas: ["fecha", "trabajador", "tipoEvento", "gravedad", "diasIncapacidad"],
@@ -270,6 +274,7 @@ export const MODULOS = [
         campos: [
           { clave: "tipoAusencia", etiqueta: "Tipo de ausentismo", tipo: "lista", requerido: true, ancho: true, opciones: TIPOS_AUSENTISMO, colores: "ausentismo" },
           ...CAMPOS_TIEMPO_AUSENCIA,
+          { clave: "diagnostico", etiqueta: "Diagnóstico (CIE-10)", tipo: "texto", ayuda: "Para incapacidades o citas médicas" },
           { clave: "soporte", etiqueta: "¿Presentó soporte?", tipo: "si_no" },
           { clave: "observaciones", etiqueta: "Observaciones", tipo: "texto", largo: true },
           // Revisión del permiso (se muestran en el recuadro "Revisión")
@@ -618,7 +623,86 @@ export const TIPOS_INFORME = [
 // Sección del menú de cada submódulo
 export const seccionDe = (s) => s.seccion || "modulos";
 
-export const getModulo = (clave) => MODULOS.find((m) => m.clave === clave);
+// =====================================================================
+//  SISTEMA INTEGRADO: SST + TALENTO HUMANO
+//  SG-SST y Recursos Humanos se presentan como un solo sistema. Los datos
+//  se siguen guardando con su módulo de origen ("sgsst" o "rrhh"), así no
+//  cambian los permisos de las empresas ni las reglas de la nube.
+//  Los módulos que estaban repetidos en los dos se unen en uno solo:
+//  sus registros se ven juntos y se usan los campos más completos.
+// =====================================================================
+const FUSIONES = [
+  // principal (origen, clave) ← repetido (origen, clave, campos equivalentes: principal ← repetido)
+  { p: ["rrhh", "ausencias"], s: ["sgsst", "ausentismo"], campos: { tipoAusencia: "causa" } },
+  { p: ["sgsst", "accidentes"], s: ["rrhh", "accidentesTrabajo"], nombre: "Accidentes e incidentes de trabajo" },
+  { p: ["rrhh", "formacion"], s: ["sgsst", "capacitaciones"], campos: { tipo: "tipoCapacitacion" }, nombre: "Capacitaciones y formación" },
+  { p: ["rrhh", "examenesOcupacionales"], s: ["sgsst", "examenes"], nombre: "Exámenes médicos ocupacionales" },
+  { p: ["rrhh", "dotacion"], s: ["sgsst", "epp"], campos: { proximaEntrega: "proximaReposicion" }, nombre: "Dotación y EPP" },
+];
+const GRUPOS_INTEGRADO = [
+  { titulo: "Ausentismo y salud", subs: ["ausencias", "incapacidades", "seguimientoIncapacidades", "citasMedicas", "terapias", "reubicaciones", "condicionesSalud", "examenesOcupacionales"] },
+  { titulo: "Seguridad y salud en el trabajo", subs: ["accidentes", "peligros", "inspecciones", "planTrabajo", "acciones", "dotacion", "copasst"] },
+  { titulo: "Formación y desarrollo", subs: ["formacion", "induccion", "observaciones"] },
+];
+
+function crearIntegrado() {
+  const base = (o, c) => MODULOS.find((m) => m.clave === o).submodulos.find((x) => x.clave === c);
+  const repetidos = new Set(FUSIONES.map((f) => f.s[1]));
+  const subs = [];
+  const agregar = (origen, x) => {
+    if (repetidos.has(x.clave) || subs.some((y) => y.clave === x.clave)) return;
+    const f = FUSIONES.find((z) => z.p[1] === x.clave);
+    const grupo = GRUPOS_INTEGRADO.find((g) => g.subs.includes(x.clave))?.titulo;
+    subs.push({ ...x, origen, grupo, ...(f ? { nombre: f.nombre || x.nombre, fusion: { origen: f.s[0], clave: f.s[1], campos: f.campos || {} } } : {}) });
+  };
+  // Orden: principal, luego los grupos y por último administración
+  for (const m of ["rrhh", "sgsst"]) for (const x of MODULOS.find((y) => y.clave === m).submodulos) if (seccionDe(x) === "principal") agregar(m, x);
+  for (const g of GRUPOS_INTEGRADO) for (const c of g.subs) { const o = MODULOS.find((m) => m.submodulos.some((x) => x.clave === c))?.clave; if (o) agregar(o, base(o, c)); }
+  for (const m of ["rrhh", "sgsst"]) for (const x of MODULOS.find((y) => y.clave === m).submodulos) agregar(m, x);
+  return {
+    clave: "sst",
+    nombre: "SST y Talento Humano",
+    nombreLargo: "Sistema integrado de Seguridad y Salud en el Trabajo y Gestión del Talento Humano",
+    norma: "Decreto 1072 de 2015 · Resolución 0312 de 2019 · Código Sustantivo del Trabajo",
+    color: "#0A5CC2",
+    icono: "ShieldCheck",
+    incluye: ["sgsst", "rrhh"],
+    submodulos: subs,
+  };
+}
+
+// Sistemas que se muestran al usuario (el integrado y el PESV)
+export const SISTEMA_INTEGRADO = crearIntegrado();
+export const SISTEMAS = [
+  SISTEMA_INTEGRADO,
+  ...MODULOS.filter((m) => !SISTEMA_INTEGRADO.incluye.includes(m.clave)).map((m) => ({ ...m, incluye: [m.clave], submodulos: m.submodulos.map((x) => ({ ...x, origen: m.clave })) })),
+];
+// Sistema que muestra un módulo de datos (ej. "rrhh" → integrado)
+export const sistemaDe = (clave) => SISTEMAS.find((s) => s.clave === clave || s.incluye.includes(clave));
+// Clave del submódulo con que aparece en el sistema (los repetidos llevan al principal)
+export const subVisible = (sub) => FUSIONES.find((f) => f.s[1] === sub)?.p[1] || sub;
+// ¿El registro pertenece a este sistema?
+export const enSistema = (r, mod) => (sistemaDe(mod)?.incluye || [mod]).includes(r.modulo);
+// Tipos de registro que muestra un submódulo (el suyo y el del módulo repetido)
+export const tiposDe = (s) => (s?.fusion ? [s.clave, s.fusion.clave] : [s?.clave]);
+// Registro del módulo repetido visto con los campos del principal (solo para mostrar)
+export function vistaRegistro(s, r) {
+  if (!s?.fusion || r.tipo !== s.fusion.clave) return r;
+  const datos = { ...r.datos };
+  for (const [p, o] of Object.entries(s.fusion.campos)) if (datos[p] === undefined) datos[p] = datos[o];
+  return { ...r, datos };
+}
+
+// Con qué formulario y en qué módulo se abre un registro:
+// - uno guardado se abre con el formulario de su propio módulo (SG-SST o RRHH);
+// - uno nuevo se guarda en el módulo de origen del submódulo, o en el repetido si la empresa solo tiene ese.
+export function destinoRegistro(mod, s, registro, puedeVer) {
+  if (registro) return { modulo: registro.modulo || s.origen || mod, sub: getSubmodulo(registro.modulo, registro.tipo) || s };
+  if (s.origen && s.fusion && !puedeVer(s.origen, s.clave) && puedeVer(s.fusion.origen, s.fusion.clave)) return { modulo: s.fusion.origen, sub: getSubmodulo(s.fusion.origen, s.fusion.clave) };
+  return { modulo: s.origen || mod, sub: s };
+}
+
+export const getModulo = (clave) => MODULOS.find((m) => m.clave === clave) || SISTEMAS.find((m) => m.clave === clave);
 export const getSubmodulo = (mod, sub) => getModulo(mod)?.submodulos.find((s) => s.clave === sub);
 
 // Permisos por defecto de una empresa nueva: todo habilitado

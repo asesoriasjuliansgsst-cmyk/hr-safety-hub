@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Upload, Download, ChevronLeft, Pencil, FileText, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CAMPOS_TRABAJADOR, MODULOS } from "@/lib/modules";
+import { CAMPOS_TRABAJADOR, SISTEMAS, tiposDe, vistaRegistro, destinoRegistro, enSistema } from "@/lib/modules";
 import { columnasDe, valorCampo, mapasDe } from "@/lib/registros";
 import { normalizar, nombreTrabajador, fmtFecha, fmtNum, fmtDinero, uid, exportarExcel } from "@/lib/util";
 import { Avatar, Buscador, Chevron, Tile, Vacio, Segmentado, useTrabajadores, useVehiculos, useAreas, useAviso, useDialogo } from "@/components/app/ui";
@@ -141,7 +141,7 @@ export function TrabajadorDetalle() {
   const trabajadores = useTrabajadores(empresaId);
   const vehiculos = useVehiculos(empresaId);
   const mapas = useMemo(() => mapasDe(trabajadores, vehiculos), [trabajadores, vehiculos]);
-  const modulos = MODULOS.filter((m) => puedeVer(m.clave) && m.submodulos.some((s) => s.porTrabajador && puedeVer(m.clave, s.clave)));
+  const modulos = SISTEMAS.filter((m) => puedeVer(m.clave) && m.submodulos.some((s) => s.porTrabajador && puedeVer(m.clave, s.clave)));
   const [vista, setVista] = useState("datos");
   const [editar, setEditar] = useState(false);
   const [form, setForm] = useState(null);
@@ -204,20 +204,20 @@ export function TrabajadorDetalle() {
       )}
 
       {mod && mod.submodulos.filter((s) => s.porTrabajador && puedeVer(mod.clave, s.clave)).map((s) => {
-        const regs = registros.filter((r) => r.tipo === s.clave).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+        const regs = registros.filter((r) => tiposDe(s).includes(r.tipo) && enSistema(r, mod.clave)).map((r) => vistaRegistro(s, r)).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
         const cols = columnasDe(s).filter((c) => c.clave !== "trabajador");
         return (
           <div key={s.clave}>
             <div className="cabecera" style={{ marginTop: 22, marginBottom: 8 }}>
               <div className="fila-flex" style={{ fontSize: 18, fontWeight: 600 }}><Tile icono={s.icono} color={s.color} />{s.nombre} <span className="muted" style={{ fontWeight: 400 }}>({regs.length})</span></div>
-              {puedeEditar && <button className="btn gris peq" onClick={() => setForm({ sub: s, mod: mod.clave })}><Plus size={15} />Agregar</button>}
+              {puedeEditar && <button className="btn gris peq" onClick={() => setForm({ ...destinoRegistro(mod.clave, s, null, puedeVer) })}><Plus size={15} />Agregar</button>}
             </div>
             {regs.length === 0 ? <div className="lista sin-icono"><div className="fila"><span className="muted">Sin registros</span></div></div> : (
               <div className="tabla-wrap">
                 <table className="tabla">
                   <thead><tr>{cols.map((c) => <th key={c.clave}>{c.etiqueta}</th>)}</tr></thead>
                   <tbody>{regs.map((r) => (
-                    <tr key={r.id} className="clic" onClick={() => setForm({ sub: s, mod: mod.clave, registro: r })}>
+                    <tr key={r.id} className="clic" onClick={() => { const o = registros.find((x) => x.id === r.id) || r; setForm({ ...destinoRegistro(mod.clave, s, o, puedeVer), registro: o }); }}>
                       {cols.map((c) => <td key={c.clave} className={c.tipo === "numero" ? "num" : ""}>{valorCampo(c, r, mapas)}</td>)}
                     </tr>
                   ))}</tbody>
@@ -230,7 +230,7 @@ export function TrabajadorDetalle() {
 
       {puedeEditar && vista === "datos" && <div style={{ marginTop: 28 }}><button className="btn texto rojo" onClick={eliminar}><Trash2 size={16} />Eliminar trabajador</button></div>}
       {editar && <TrabajadorForm trabajador={t} onCerrar={() => setEditar(false)} />}
-      {form && <RegistroForm modulo={form.mod} sub={form.sub} registro={form.registro} trabajadorId={t.id} onCerrar={() => setForm(null)} />}
+      {form && <RegistroForm modulo={form.modulo} sub={form.sub} registro={form.registro} trabajadorId={t.id} onCerrar={() => setForm(null)} />}
     </>
   );
 }

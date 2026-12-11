@@ -3,12 +3,12 @@
 //  Estado general, Historial / Monitoreo, Indicadores,
 //  Perfil sociodemográfico y Cumpleaños.
 // =====================================================================
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { ChevronLeft, ChevronRight, Cake, FileChartColumn, X, Clock, CalendarDays, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { getModulo, getSubmodulo, COLORES_AUSENTISMO } from "@/lib/modules";
+import { getModulo, getSubmodulo, COLORES_AUSENTISMO, enSistema, tiposDe } from "@/lib/modules";
 import { calcularAlertas, sumar, mapasDe, indicadoresSST, trabajadoresEnMes } from "@/lib/registros";
 import {
   MESES, MESES_CORTOS, enPeriodo, fmtFecha, fmtNum, hoyISO, nombreTrabajador, normalizar, fechasEntre, festivosColombia,
@@ -32,18 +32,22 @@ function useSistema() {
   const vehiculos = useVehiculos(empresaId);
   const subs = useMemo(() => (m ? m.submodulos.filter((s) => puedeVer(mod, s.clave)) : []), [m, mod, puedeVer]);
   const registros = useMemo(() => {
-    const claves = new Set(subs.map((s) => s.clave));
-    return todos.filter((r) => r.modulo === mod && claves.has(r.tipo));
+    const claves = new Set(subs.flatMap(tiposDe));
+    return todos.filter((r) => enSistema(r, mod) && claves.has(r.tipo));
   }, [todos, subs, mod]);
   const mapas = useMemo(() => mapasDe(trabajadores, vehiculos), [trabajadores, vehiculos]);
-  return { mod, m, subs, registros, todos, trabajadores, mapas, empresaId, puedeVer };
+  // Submódulo que muestra un tipo de registro (los de módulos repetidos van al que los reúne)
+  const subDe = useCallback((tipo) => subs.find((s) => tiposDe(s).includes(tipo)), [subs]);
+  return { mod, m, subs, subDe, registros, todos, trabajadores, mapas, empresaId, puedeVer };
 }
 
-const nombreSistema = (m) => (m.clave === "rrhh" ? "Recursos Humanos" : m.nombre);
+const nombreSistema = (m) => m.nombre;
 const primerNombre = (t) => (t?.nombres || "").split(" ")[0] || "—";
 const de = (regs, ...tipos) => regs.filter((r) => tipos.includes(r.tipo));
-// Días de ausentismo en RRHH: ausencias + incapacidades
-const diasAusentismo = (regs) => sumar(de(regs, "ausencias", "incapacidades"), "dias");
+// Días de ausentismo: ausencias (de SG-SST y RRHH) + incapacidades
+const diasAusentismo = (regs) => sumar(de(regs, "ausencias", "ausentismo", "incapacidades"), "dias");
+// Sistema con ausentismo (Recursos Humanos o el integrado SST y Talento Humano)
+const conTalento = (mod) => mod === "rrhh" || mod === "sst";
 
 function Guardia({ children }) {
   const { mod } = useParams();
@@ -69,7 +73,7 @@ function Panel({ titulo, children, acciones, className = "" }) {
 export function EstadoGeneral() { return <Guardia><EstadoGeneralIn /></Guardia>; }
 
 function EstadoGeneralIn() {
-  const { mod, m, subs, registros, trabajadores, mapas, puedeVer } = useSistema();
+  const { mod, m, subs, subDe, registros, trabajadores, mapas, puedeVer } = useSistema();
   const { esSuper, empresa } = useAuth();
   const hoy = new Date();
   const anio = hoy.getFullYear(), mes = hoy.getMonth() + 1;
@@ -81,7 +85,24 @@ function EstadoGeneralIn() {
 
   // Indicadores principales según el sistema
   let kpis;
-  if (mod === "rrhh") {
+  if (mod === "sst") {
+    // SST y Talento Humano: lo más importante de los dos sistemas en un solo tablero
+    const enVacaciones = de(registros, "vacaciones").filter((r) => r.fecha <= hoyS && (r.datos.fechaFin || r.fecha) >= hoyS).length;
+    const incapacitados = de(registros, "incapacidades").filter((r) => r.fecha <= hoyS && (r.datos.fechaFin || r.fecha) >= hoyS).length;
+    const accAnio = de(registros, "accidentes", "accidentesTrabajo").filter((r) => enPeriodo(r.fecha, anio) && !["Incidente", "Enfermedad laboral"].includes(r.datos.tipoEvento)).length;
+    const n = trabajadoresEnMes(trabajadores, anio, mes) || activos.length;
+    const indice = n ? (diasAusentismo(delMes) / (n * 30)) * 100 : 0;
+    kpis = [
+      <Kpi key="a" etiqueta="Trabajadores activos" valor={activos.length} icono="Users" color="var(--azul)" />,
+      <Kpi key="b" etiqueta="Días de ausentismo" valor={fmtNum(diasAusentismo(delMes))} icono="CalendarX" color="var(--naranja)" pie={`en ${MESES[mes - 1].toLowerCase()} · índice ${fmtNum(Math.round(indice * 10) / 10)} %`} />,
+      <Kpi key="c" etiqueta="Accidentes de trabajo" valor={accAnio} icono="Siren" color="var(--rojo)" pie="en el año" />,
+      <Kpi key="d" etiqueta="Incapacitados hoy" valor={incapacitados} icono="ClipboardPlus" color="#FF2D55" />,
+      <Kpi key="e" etiqueta="En vacaciones hoy" valor={enVacaciones} icono="Plane" color="var(--verde)" />,
+      <Kpi key="f" etiqueta="Horas de formación" valor={fmtNum(sumar(de(registros, "formacion", "capacitaciones", "induccion").filter((r) => enPeriodo(r.fecha, anio)), "horas"))} icono="GraduationCap" color="#0A84FF" pie="en el año" />,
+      <Kpi key="g" etiqueta="Cumpleaños del mes" valor={cumplesMes.length} icono="Cake" color="#AF52DE" />,
+      <Kpi key="h" etiqueta="Alertas" valor={alertas.length} icono="TriangleAlert" color={alertas.length ? "var(--naranja)" : undefined} pie="próximos 30 días" />,
+    ];
+  } else if (mod === "rrhh") {
     const enVacaciones = de(registros, "vacaciones").filter((r) => r.fecha <= hoyS && (r.datos.fechaFin || r.fecha) >= hoyS).length;
     const incapacitados = de(registros, "incapacidades").filter((r) => r.fecha <= hoyS && (r.datos.fechaFin || r.fecha) >= hoyS).length;
     kpis = [
@@ -113,23 +134,23 @@ function EstadoGeneralIn() {
     const f = new Date(anio, mes - 6 + i, 1);
     const y = f.getFullYear(), mm = f.getMonth() + 1;
     const rr = registros.filter((r) => enPeriodo(r.fecha, y, mm));
-    return mod === "rrhh"
-      ? { mes: `${MESES_CORTOS[mm - 1]} ${String(y).slice(2)}`, "Días de ausentismo": diasAusentismo(rr), "Horas de ausencia": sumar(de(rr, "ausencias"), "horas") + sumar(de(rr, "citasMedicas"), "horasAusencia") }
+    return conTalento(mod)
+      ? { mes: `${MESES_CORTOS[mm - 1]} ${String(y).slice(2)}`, "Días de ausentismo": diasAusentismo(rr), "Horas de ausencia": Math.round((sumar(de(rr, "ausencias", "ausentismo"), "horas") + sumar(de(rr, "citasMedicas"), "horasAusencia")) * 100) / 100 }
       : { mes: `${MESES_CORTOS[mm - 1]} ${String(y).slice(2)}`, Registros: rr.length };
   });
-  const series = mod === "rrhh" ? ["Días de ausentismo", "Horas de ausencia"] : ["Registros"];
+  const series = conTalento(mod) ? ["Días de ausentismo", "Horas de ausencia"] : ["Registros"];
 
   // Distribución
   let dona;
-  if (mod === "rrhh") {
+  if (conTalento(mod)) {
     const mapa = new Map();
-    for (const r of de(registros, "ausencias", "incapacidades").filter((r) => enPeriodo(r.fecha, anio))) {
-      const k = r.datos.tipoAusencia || r.datos.tipoIncapacidad || "Otro";
+    for (const r of de(registros, "ausencias", "ausentismo", "incapacidades").filter((r) => enPeriodo(r.fecha, anio))) {
+      const k = r.datos.tipoAusencia || r.datos.causa || r.datos.tipoIncapacidad || "Otro";
       mapa.set(k, (mapa.get(k) || 0) + (Number(r.datos.dias) || 0));
     }
     dona = { titulo: `Días perdidos por tipo de ausencia (${anio})`, datos: [...mapa].map(([name, value]) => ({ name, value, color: COLORES_AUSENTISMO[name] })).filter((d) => d.value > 0) };
   } else {
-    dona = { titulo: `Registros por módulo (${anio})`, datos: subs.map((s) => ({ name: s.nombre, value: registros.filter((r) => r.tipo === s.clave && enPeriodo(r.fecha, anio)).length, color: s.color })).filter((d) => d.value > 0) };
+    dona = { titulo: `Registros por módulo (${anio})`, datos: subs.map((s) => ({ name: s.nombre, value: registros.filter((r) => tiposDe(s).includes(r.tipo) && enPeriodo(r.fecha, anio)).length, color: s.color })).filter((d) => d.value > 0) };
   }
 
   return (
@@ -138,10 +159,10 @@ function EstadoGeneralIn() {
       {esSuper && empresa?.estado === "suspendida" && <div className="banner rojo">Esta empresa está suspendida{empresa.motivoSuspension ? ` (${empresa.motivoSuspension})` : ""}. Sus usuarios no pueden ingresar.</div>}
       <div className="kpis">{kpis}</div>
 
-      <Calendario registros={registros} subs={subs} trabajadores={activos} mapas={mapas} />
+      <Calendario registros={registros} subDe={subDe} trabajadores={activos} mapas={mapas} />
 
       <div className="paneles-2">
-        <Panel titulo={mod === "rrhh" ? "Tendencia de ausentismo (6 meses)" : "Actividad de los últimos 6 meses"}>
+        <Panel titulo={conTalento(mod) ? "Tendencia de ausentismo (6 meses)" : "Actividad de los últimos 6 meses"}>
           <div style={{ height: 260 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={tendencia} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
@@ -241,14 +262,13 @@ function VentanaDia({ fecha, festivo, ausencias, arriba, derecha, onCerrar }) {
 }
 
 // Calendario mensual con festivos, cumpleaños y novedades
-function Calendario({ registros, subs, trabajadores, mapas }) {
+function Calendario({ registros, subDe, trabajadores, mapas }) {
   const hoy = new Date();
   const [ref, setRef] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() + 1 });
   const { y, m } = ref;
   const mover = (d) => setRef(({ y, m }) => { const f = new Date(y, m - 1 + d, 1); return { y: f.getFullYear(), m: f.getMonth() + 1 }; });
   const festivos = festivosColombia(y);
   const pref = `${y}-${String(m).padStart(2, "0")}`;
-  const subMap = new Map(subs.map((s) => [s.clave, s]));
 
   // Eventos por día
   const eventos = useMemo(() => {
@@ -256,7 +276,7 @@ function Calendario({ registros, subs, trabajadores, mapas }) {
     const add = (dia, e) => { (ev[dia] ||= []).push(e); };
     const aus = {};
     for (const r of registros) {
-      const s = subMap.get(r.tipo);
+      const s = subDe(r.tipo);
       if (!s || !r.fecha) continue;
       // Vacaciones, ausencias e incapacidades se pintan en todos los días que duran
       const fin = CON_RANGO.includes(r.tipo) && r.datos.fechaFin >= r.fecha ? r.datos.fechaFin : r.fecha;
@@ -279,7 +299,7 @@ function Calendario({ registros, subs, trabajadores, mapas }) {
       add(`${pref}-${t.fechaNacimiento.slice(8, 10)}`, { id: "c" + t.id, cumple: true, texto: primerNombre(t), titulo: `Cumpleaños de ${nombreTrabajador(t)}` });
     }
     return { ev, aus };
-  }, [registros, trabajadores, pref, m, mapas]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [registros, trabajadores, pref, m, mapas, subDe]); // eslint-disable-line react-hooks/exhaustive-deps
   // Día con la ventana emergente abierta (al pasar el cursor, o al tocar en el celular)
   const [abierto, setAbierto] = useState(null);
   const [fijo, setFijo] = useState(false);
@@ -344,23 +364,23 @@ function Calendario({ registros, subs, trabajadores, mapas }) {
 export function Historial() { return <Guardia><HistorialIn /></Guardia>; }
 
 function HistorialIn() {
-  const { mod, subs, registros, mapas } = useSistema();
+  const { mod, subs, subDe, registros, mapas } = useSistema();
   const [anio, setAnio] = useState(new Date().getFullYear());
   const [mes, setMes] = useState(0);
   const [tipo, setTipo] = useState("");
   const [q, setQ] = useState("");
   const [form, setForm] = useState(null);
-  const subMap = new Map(subs.map((s) => [s.clave, s]));
+  const esDe = (r) => !tipo || tiposDe(subDe(r.tipo)).includes(tipo);
 
   const lista = useMemo(() => {
     const n = normalizar(q);
     return registros
-      .filter((r) => enPeriodo(r.fecha, anio, mes) && (!tipo || r.tipo === tipo))
+      .filter((r) => enPeriodo(r.fecha, anio, mes) && esDe(r))
       .filter((r) => !n || normalizar(nombreTrabajador(mapas.trabajadores.get(r.trabajadorId)) + " " + (mapas.trabajadores.get(r.trabajadorId)?.documento || "") + " " + Object.values(r.datos || {}).join(" ")).includes(n))
       .sort((a, b) => (b.actualizado || b.fecha || "").localeCompare(a.actualizado || a.fecha || ""));
-  }, [registros, anio, mes, tipo, q, mapas]);
+  }, [registros, anio, mes, tipo, q, mapas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const porMes = Array.from({ length: 12 }, (_, i) => ({ mes: MESES_CORTOS[i], Registros: registros.filter((r) => enPeriodo(r.fecha, anio, i + 1) && (!tipo || r.tipo === tipo)).length }));
+  const porMes = Array.from({ length: 12 }, (_, i) => ({ mes: MESES_CORTOS[i], Registros: registros.filter((r) => enPeriodo(r.fecha, anio, i + 1) && esDe(r)).length }));
 
   return (
     <>
@@ -386,10 +406,11 @@ function HistorialIn() {
       {lista.length === 0 ? <div className="lista"><Vacio texto="No hay movimientos para este periodo." /></div> : (
         <div className="lista">
           {lista.slice(0, 300).map((r) => {
-            const s = subMap.get(r.tipo);
+            const s = subDe(r.tipo);
             const t = mapas.trabajadores.get(r.trabajadorId);
+            if (!s) return null;
             return (
-              <button key={r.id} className="fila" onClick={() => setForm({ registro: r, sub: s })}>
+              <button key={r.id} className="fila" onClick={() => setForm({ registro: r, sub: getSubmodulo(r.modulo, r.tipo) || s })}>
                 <Tile icono={s.icono} color={s.color} />
                 <div className="cuerpo">
                   <div className="t1">{s.nombre}{t ? ` · ${nombreTrabajador(t)}` : ""}</div>
@@ -402,7 +423,7 @@ function HistorialIn() {
         </div>
       )}
       <p className="muted" style={{ fontSize: 13 }}>{lista.length} movimientos{lista.length > 300 ? " (se muestran los 300 más recientes)" : ""}.</p>
-      {form && <RegistroForm modulo={mod} sub={form.sub} registro={form.registro} onCerrar={() => setForm(null)} />}
+      {form && <RegistroForm modulo={form.registro?.modulo || mod} sub={form.sub} registro={form.registro} onCerrar={() => setForm(null)} />}
     </>
   );
 }
@@ -420,7 +441,30 @@ function IndicadoresIn() {
   const tiene = (c) => subs.some((s) => s.clave === c);
 
   let filas, columnas, grafico, kpis;
-  if (mod === "rrhh") {
+  if (mod === "sst") {
+    // Indicadores integrados: mínimos de SST (Res. 0312 de 2019) + ausentismo y talento humano
+    const sst = indicadoresSST(registros, trabajadores, anio, mes);
+    filas = sst.map((i) => {
+      const rr = registros.filter((r) => enPeriodo(r.fecha, anio, i.mes));
+      const eventos = de(rr, "ausencias", "ausentismo", "incapacidades").length;
+      return {
+        Mes: MESES[i.mes - 1], Trabajadores: i.trabajadores, "Eventos de ausencia": eventos, "Días de ausencia": i.diasAusencia, "% Ausentismo": i.ausentismo,
+        "Accidentes de trabajo": i.accidentes, "Días perdidos por AT": i.diasAT, "Frecuencia AT": i.frecuencia, "Severidad AT": i.severidad, "Mortalidad AT": i.mortalidad,
+        "Enfermedad laboral": i.enfermedades, "Horas extras": sumar(de(rr, "horasExtras"), "cantidad"), "Horas de formación": sumar(de(rr, "formacion", "capacitaciones", "induccion"), "horas"),
+      };
+    });
+    grafico = "% Ausentismo";
+    const tot = (k) => filas.reduce((x, f) => x + f[k], 0);
+    const prom = (k) => (filas.length ? tot(k) / filas.length : 0);
+    kpis = [
+      ["% Ausentismo promedio", fmtNum(prom("% Ausentismo")) + " %", "CalendarX", "var(--naranja)"],
+      ["Días de ausencia", fmtNum(tot("Días de ausencia")), "ClipboardPlus", "#FF2D55"],
+      ["Accidentes de trabajo", tot("Accidentes de trabajo"), "Siren", "var(--rojo)"],
+      ["Frecuencia AT promedio", fmtNum(prom("Frecuencia AT")), "ChartLine", "var(--azul)"],
+      ["Severidad AT promedio", fmtNum(prom("Severidad AT")), "ChartColumn", "#AF52DE"],
+      ["Horas de formación", fmtNum(tot("Horas de formación")), "Presentation", "var(--verde)"],
+    ];
+  } else if (mod === "rrhh") {
     filas = meses.map((mm) => {
       const n = trabajadoresEnMes(trabajadores, anio, mm) || 0;
       const rr = registros.filter((r) => enPeriodo(r.fecha, anio, mm));
@@ -459,7 +503,7 @@ function IndicadoresIn() {
       ["Severidad promedio", fmtNum(filas.length ? tot("Severidad AT") / filas.length : 0), "ChartColumn", "#AF52DE"],
     ];
   } else {
-    filas = meses.map((mm) => Object.fromEntries([["Mes", MESES[mm - 1]], ...subs.map((s) => [s.nombre, registros.filter((r) => r.tipo === s.clave && enPeriodo(r.fecha, anio, mm)).length])]));
+    filas = meses.map((mm) => Object.fromEntries([["Mes", MESES[mm - 1]], ...subs.map((s) => [s.nombre, registros.filter((r) => tiposDe(s).includes(r.tipo) && enPeriodo(r.fecha, anio, mm)).length])]));
     grafico = subs[0]?.nombre;
     kpis = subs.slice(0, 5).map((s) => [s.nombre, filas.reduce((t, f) => t + f[s.nombre], 0), s.icono, s.color]);
   }
@@ -470,7 +514,7 @@ function IndicadoresIn() {
   return (
     <>
       <div className="cabecera no-imprimir">
-        <p className="subtitulo" style={{ margin: 0 }}>{mod === "sgsst" ? "Indicadores mínimos (Resolución 0312 de 2019)" : mod === "rrhh" ? "Ausentismo, accidentalidad, horas extras y formación" : "Registros por módulo"}</p>
+        <p className="subtitulo" style={{ margin: 0 }}>{mod === "sst" ? "Indicadores mínimos de SST (Resolución 0312 de 2019), ausentismo, horas extras y formación" : mod === "sgsst" ? "Indicadores mínimos (Resolución 0312 de 2019)" : mod === "rrhh" ? "Ausentismo, accidentalidad, horas extras y formación" : "Registros por módulo"}</p>
         <BotonesInforme onExcel={() => exportarExcel(`indicadores_${mod}_${anio}`, [{ nombre: "Indicadores", filas: filas.map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 100) / 100 : v]))) }])} />
       </div>
       <FiltroPeriodo anio={anio} mes={mes} onAnio={setAnio} onMes={setMes} />
@@ -496,6 +540,7 @@ function IndicadoresIn() {
           <tbody>{filas.map((f) => <tr key={f.Mes}>{columnas.map((c) => <td key={c} className={c === "Mes" ? "" : "num"}>{typeof f[c] === "number" ? fmtNum(f[c]) : f[c]}</td>)}</tr>)}</tbody>
         </table>
       </div>
+      {mod === "sst" && <p className="muted" style={{ fontSize: 12.5 }}>% Ausentismo = días de ausencia (ausencias e incapacidades) ÷ (trabajadores × 30 días) × 100. Frecuencia AT = accidentes ÷ trabajadores × 100. Severidad AT = días perdidos por AT ÷ trabajadores × 100 (Resolución 0312 de 2019).</p>}
       {mod === "rrhh" && <p className="muted" style={{ fontSize: 12.5 }}>% Ausentismo = (días de ausencia + días de incapacidad) ÷ (trabajadores × 30 días) × 100. {!tiene("ausencias") && "El módulo de ausentismo no está habilitado."}</p>}
     </>
   );
